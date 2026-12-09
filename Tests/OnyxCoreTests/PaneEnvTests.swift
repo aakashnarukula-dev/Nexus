@@ -80,7 +80,7 @@ struct PaneEnvTests {
             #expect(bash.args[3].contains("command -v \(assistant.rawValue)"))
             #expect(bash.args[3].contains(assistant.command))
         }
-        #expect(Assistant.codex.command == "codex --dangerously-bypass-approvals-and-sandbox -c 'tui.terminal_title=[\"session-id\"]' --model gpt-6.2-sol -c 'model_reasoning_effort=\"high\"' -c 'service_tier=\"fast\"'")
+        #expect(Assistant.codex.command == "codex --dangerously-bypass-approvals-and-sandbox -c 'tui.terminal_title=[\"session-id\",\"thread-name\"]' --model gpt-6.2-sol -c 'model_reasoning_effort=\"high\"' -c 'service_tier=\"fast\"'")
         #expect(Assistant.claude.command == "claude --dangerously-skip-permissions")
     }
 
@@ -88,7 +88,7 @@ struct PaneEnvTests {
         for resuming in [false, true] {
             let command = PaneEnv.codexCommand(resuming: resuming)
             let expected = resuming ? "codex resume" : "codex"
-            #expect(command == "\(expected) --dangerously-bypass-approvals-and-sandbox -c 'tui.terminal_title=[\"session-id\"]' --model gpt-6.2-sol -c 'model_reasoning_effort=\"high\"' -c 'service_tier=\"fast\"'")
+            #expect(command == "\(expected) --dangerously-bypass-approvals-and-sandbox -c 'tui.terminal_title=[\"session-id\",\"thread-name\"]' --model gpt-6.2-sol -c 'model_reasoning_effort=\"high\"' -c 'service_tier=\"fast\"'")
             let zsh = PaneEnv.launch(shell: "/bin/zsh", firstCommand: command, zdotdir: "/z", userZdotdir: nil)
             #expect(zsh.env["ONYX_FIRST_COMMAND"] == command)
             let bash = PaneEnv.launch(shell: "/bin/bash", firstCommand: command, zdotdir: "/z", userZdotdir: nil)

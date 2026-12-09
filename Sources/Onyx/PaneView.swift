@@ -5,6 +5,7 @@ import SwiftTerm
 @MainActor protocol PaneViewDelegate: AnyObject {
     func paneWantsClose(_ pane: PaneView)
     func paneProcessEnded(_ pane: PaneView)
+    func paneActivityChanged(_ pane: PaneView)
 }
 
 /// One independent terminal: a thin header (title, close) over a SwiftTerm view.
@@ -21,6 +22,7 @@ final class PaneView: NSView, @preconcurrency LocalProcessTerminalViewDelegate {
     private let cwd: String
     private var programTitle: String?
     private var titleOwner: pid_t?  // the program that set `programTitle`
+    private var programActivity: (owner: pid_t, isWorking: Bool)?
 
     /// Builds the view; the shell starts on `start(shell:args:env:)`.
     init(cwd: String, fontSize: CGFloat) {
@@ -42,6 +44,9 @@ final class PaneView: NSView, @preconcurrency LocalProcessTerminalViewDelegate {
         // A blinking line cursor (Terminal.app's vertical bar), also when a program resets the shape.
         terminal.getTerminal().defaultCursorStyle = Theme.cursorStyle
         terminal.getTerminal().setCursorStyle(Theme.cursorStyle)
+        terminal.getTerminal().registerOscHandler(code: 7501) { [weak self] bytes in
+            self?.receiveProgramActivity(String(decoding: bytes, as: UTF8.self))
+        }
         terminal.processDelegate = self
         // Terminal.app keeps 10,000 lines by default; SwiftTerm's default is 500.
         terminal.changeScrollback(10_000)
@@ -196,7 +201,7 @@ final class PaneView: NSView, @preconcurrency LocalProcessTerminalViewDelegate {
     func sessionPane(_ claude: ClaudeSessions) -> SessionState.Pane {
         let shell = terminal.process.shellPid
         guard !closed, terminal.process.running, shell > 0 else { return resuming ?? .init(cwd: cwd, claudeSession: nil, assistant: assistant) }
-        if let title = codexTitle, let pid = codexOwner, kill(pid, 0) == 0 {
+        if let title = codexSessionTitle, let pid = codexOwner, kill(pid, 0) == 0 {
             if codexSession == nil { codexSession = Self.codex.sessionID(fromTitle: title) }
             return .init(cwd: currentDirectory(of: pid) ?? cwd, claudeSession: nil,
                          assistant: .codex, codexSession: codexSession)
@@ -220,7 +225,7 @@ final class PaneView: NSView, @preconcurrency LocalProcessTerminalViewDelegate {
     /// Claude's own records of its sessions, shared by every pane.
     static let claude = ClaudeSessions()
     static let codex = CodexSessions()
-    private var codexTitle: String?
+    private var codexSessionTitle: String?
     private var codexOwner: pid_t?
     private(set) var codexSession: String?
 
@@ -244,6 +249,23 @@ final class PaneView: NSView, @preconcurrency LocalProcessTerminalViewDelegate {
 
     /// Something is working in the pane (an idle Claude is not).
     var isBusy: Bool { closeRisk == .working }
+
+    var isWorking: Bool {
+        guard !closed, terminal.process.running, let pid = foregroundPid,
+              pid != terminal.process.shellPid else { return false }
+        if let programActivity, programActivity.owner == pid { return programActivity.isWorking }
+        return Self.claude.running(pid: pid)?.activelyWorking ?? false
+    }
+
+    private func receiveProgramActivity(_ report: String) {
+        if report == "?" {
+            terminal.send(txt: "\u{1b}]7501;?\u{1b}\\")
+            return
+        }
+        guard let isWorking = ProgramActivity.isWorking(in: report), let owner = foregroundPid else { return }
+        programActivity = (owner, isWorking)
+        delegate?.paneActivityChanged(self)
+    }
 
     /// Starts ending the shell and everything under it and returns what must be reaped.
     /// Interactive zsh ignores SIGTERM, so the shell gets SIGHUP; its children get both.
@@ -280,16 +302,18 @@ final class PaneView: NSView, @preconcurrency LocalProcessTerminalViewDelegate {
 
     func setTerminalTitle(source: LocalProcessTerminalView, title: String) {
         let pid = foregroundPid
-        if CodexSessions.isSessionTitle(title), let pid,
+        if let codex = CodexSessions.parseTerminalTitle(title), let pid,
            let owner = ([pid] + childPids(of: pid)).first(where: { commandName($0) == "codex" || processName($0) == "codex" }) {
-            codexTitle = title
+            if codexSessionTitle != codex.session || codexOwner != owner || codexSession == nil {
+                let previous = codexSession ?? resuming?.codexSession
+                codexSession = Self.codex.sessionID(fromTitle: codex.session)
+                    ?? previous.flatMap { CodexSessions.title(codex.session, matches: $0) ? $0 : nil }
+            }
+            codexSessionTitle = codex.session
             codexOwner = owner
-            let previous = codexSession ?? resuming?.codexSession
-            codexSession = Self.codex.sessionID(fromTitle: title)
-                ?? previous.flatMap { CodexSessions.title(title, matches: $0) ? $0 : nil }
             resuming = nil
             assistant = .codex
-            programTitle = "codex"
+            programTitle = codex.name ?? "codex"
         } else {
             programTitle = title
         }

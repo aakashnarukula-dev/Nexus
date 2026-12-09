@@ -26,8 +26,10 @@ On fresh launch, choose Claude Code or Codex (ChatGPT). The selected assistant s
 
 Use the layout icon at the top right, or **View > Switch Layout**, to switch between
 panes and tabs. Tabs show one terminal at a time. Click a tab or press `⌘1`…`⌘6` to
-switch terminals. Running sessions keep going in both layouts, and returning to pane
-view restores the grid arrangement.
+switch terminals. Drag a tab left or right to reorder it, or pull it below the tab strip
+or outside the window to open it in its own window. The dot pulses green while the assistant
+works and turns gray when it stops. Running sessions keep going in both layouts, and returning
+to pane view restores the grid arrangement.
 
 Layout follows the count: 1 full, 2 side by side, 3 side by side.
 Terminals 4–6 fill the empty lower slots from left to right. Drag a lower terminal by its
@@ -80,9 +82,9 @@ Onyx starts and resumes Codex with GPT-6.2 Sol, High reasoning effort, and Fast 
 Saved Codex panes reopen `codex resume <id> --dangerously-bypass-approvals-and-sandbox`
 in their saved folder, returning each pane to its own conversation, even when several panes
 share a folder. Onyx captures Codex's session ID through its terminal title using a
-per-launch `tui.terminal_title` override; your global Codex settings stay unchanged. The header
-still shows `codex`, rather than the ID. Shortened IDs are resolved against Codex's own local
-snapshot filenames and session index, only when there is a unique match.
+per-launch `tui.terminal_title` override. Tabs show a short version of the Codex conversation
+title when it is available. Shortened IDs are resolved against Codex's own local snapshot filenames
+and session index, only when there is a unique match.
 Older saved panes without IDs, unsupported CLI versions, or conversations whose ID cannot
 be resolved still open the conversation picker. If an exact resume fails (for example, an empty
 or deleted chat), Onyx falls back to the picker once. Choose the conversation once in the updated

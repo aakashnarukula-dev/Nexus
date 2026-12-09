@@ -8,7 +8,9 @@ import SwiftTerm
     static let cursorStyle = CursorStyle.blinkBar
     static let divider = hex(0x1a1a1a)
     static let dotIdle = hex(0x3a3a3a)
+    static let dotWorking = hex(0x55d989)
     static let borderIdle = hex(0x222222)
+    static let tabSelected = hex(0x2a2a2a)
     static let headerText = hex(0x8a8a8a)
     static let headerTextFocused = hex(0xe6e6e6)
     static let muted = hex(0x6b6b6b)

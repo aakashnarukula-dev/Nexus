@@ -232,7 +232,7 @@ final class GridView: NSView {
 
     private var move: Move?
     private var moveCount = 0
-    private var preview: PaneDragPreview?
+    private var preview: TerminalDragPreview?
     private var escapeMonitor: Any?
 
     /// The host highlights the frontmost eligible destination, even when it overlaps this window.
@@ -263,6 +263,8 @@ final class GridView: NSView {
                 }
                 if let frame = onDropFrame?(m.pane, screen), let preview {
                     preview.settle(into: frame, completion: finish)
+                    // Finish the move even if AppKit omits the panel animation's completion.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { finish() }
                 } else { finish() }
                 return
             }
@@ -285,7 +287,7 @@ final class GridView: NSView {
         // Capture once. The preview follows the pointer without resizing a live PTY
         // or taking a fresh terminal snapshot on every boundary crossing.
         if let window {
-            preview = PaneDragPreview(pane: pane, screenFrame: window.convertToScreen(convert(pane.frame, to: nil)))
+            preview = TerminalDragPreview(pane: pane, screenFrame: window.convertToScreen(convert(pane.frame, to: nil)))
         }
         pane.alphaValue = 0
         moveCount += 1
@@ -477,13 +479,25 @@ private final class PassThroughView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
-/// A window-level drag image: it follows the pointer outside the source window without
-/// reparenting the live terminal or interrupting AppKit's original mouse tracking.
-private final class PaneDragPreview: NSPanel {
+/// A window-level drag image that follows the pointer without moving the live terminal view.
+final class TerminalDragPreview: NSPanel {
     private let scale: CGFloat
     private var joining = false
 
-    init(pane: PaneView, screenFrame: NSRect) {
+    convenience init(pane: PaneView, screenFrame: NSRect) {
+        self.init(image: Self.snapshot(pane), screenFrame: screenFrame)
+    }
+
+    convenience init(tab: TerminalTab, screenFrame: NSRect) {
+        let image = NSImage(size: tab.bounds.size)
+        if let snapshot = tab.bitmapImageRepForCachingDisplay(in: tab.bounds) {
+            tab.cacheDisplay(in: tab.bounds, to: snapshot)
+            image.addRepresentation(snapshot)
+        }
+        self.init(image: image, screenFrame: screenFrame)
+    }
+
+    private init(image snapshot: NSImage?, screenFrame: NSRect) {
         scale = min(1, 720 / screenFrame.width, 480 / screenFrame.height)
         super.init(contentRect: screenFrame, styleMask: [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: false)
@@ -496,7 +510,7 @@ private final class PaneDragPreview: NSPanel {
         backgroundColor = .clear
         hasShadow = true
         let image = NSImageView(frame: NSRect(origin: .zero, size: screenFrame.size))
-        image.image = Self.snapshot(pane)
+        image.image = snapshot
         image.imageScaling = .scaleAxesIndependently
         image.wantsLayer = true
         image.layer?.backgroundColor = Theme.background.cgColor

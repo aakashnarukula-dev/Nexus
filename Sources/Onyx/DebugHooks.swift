@@ -59,6 +59,7 @@ enum DebugHooks {
             case "h": app.checkPaneDrag()
             case "l": app.checkPaneLayout()
             case "B": app.checkTabLayout(dir)
+            case "T": app.checkTabTearOff(dir)
             case "F":  // switch to Finder, so Onyx is in the background
                 NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == "com.apple.finder" }?.activate()
             case "C":  // C<pane>: one click in the middle of pane <pane>'s terminal, through the window
@@ -142,11 +143,119 @@ extension AppDelegate {
         precondition(Array(controller.panes.prefix(2)) == panes && controller.panes.count == 6)
         assertSelected(controller.panes[5])
         snapshot(to: dir, step: 91)
+
+        let original = controller.panes
+        let originalPIDs = original.map { $0.terminal.process.shellPid }
+        let sixTabs = bar.subviews.compactMap { $0 as? TerminalTab }
+        func send(_ type: NSEvent.EventType, _ point: CGPoint) {
+            window.sendEvent(mouseEvent(type, point, window))
+        }
+        let start = sixTabs[0].convert(CGPoint(x: 28, y: 12), to: nil)
+        let end = sixTabs[5].convert(CGPoint(x: sixTabs[5].bounds.width * 0.7, y: 12), to: nil)
+        let outside = CGPoint(x: end.x, y: end.y - 20)
+        send(.leftMouseDown, start)
+        send(.leftMouseUp, start)
+        assertSelected(original[0])
+        send(.leftMouseDown, start)
+        send(.leftMouseDragged, end)
+        precondition(sixTabs[0].alphaValue < 1 && controller.panes == original)
+        snapshot(to: dir, step: 92)
+        send(.leftMouseDragged, outside)
+        send(.leftMouseUp, outside)
+        precondition(sixTabs[0].alphaValue == 1 && controller.panes == original)
+
+        send(.leftMouseDown, start)
+        send(.leftMouseDragged, end)
+        NSApp.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                                        windowNumber: window.windowNumber, context: nil, characters: "\u{1b}",
+                                        charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53)!)
+        send(.leftMouseDragged, end)
+        send(.leftMouseUp, end)
+        precondition(sixTabs[0].alphaValue == 1 && controller.panes == original)
+
+        send(.leftMouseDown, start)
+        send(.leftMouseDragged, end)
+        send(.leftMouseUp, end)
+        precondition(controller.panes == Array(original.dropFirst()) + [original[0]])
+        precondition(controller.grid.panes == controller.panes && controller.grid.columnCounts == GridLayout.columns(for: 6))
+        assertSelected(original[0])
+        precondition(NSApp.mainMenu?.performKeyEquivalent(with: shortcut) == true)
+        assertSelected(original[2])
+        send(.leftMouseDown, end)
+        send(.leftMouseDragged, start)
+        send(.leftMouseUp, start)
+        precondition(controller.panes == original && controller.grid.panes == original)
+        assertSelected(original[2])
+        precondition(original.map { $0.terminal.process.shellPid } == originalPIDs)
+        precondition(original.allSatisfy { $0.terminal.process.running })
+
+        controller.focusPane(at: 5)
         controller.close(controller.panes[5])
         assertSelected(controller.panes[4])
         controller.close(panes[0])
         assertSelected(controller.panes[3])
-        report(dir, "PASS: layout icon, tab selection, keyboard focus, live shells, grid restoration, add and close")
+        report(dir, "PASS: layout, tab clicks, drag in both directions, drop outside, Escape, shortcuts in new order, live shells, add and close")
+    }
+
+    func checkTabTearOff(_ dir: String) {
+        guard let source = windowControllers.last, let window = source.window, source.panes.count == 3 else {
+            preconditionFailure("Tab tear-off check needs three test terminals")
+        }
+        let panes = source.panes
+        let pids = panes.map { $0.terminal.process.shellPid }
+        source.setTabsVisible(true, selecting: 2)
+
+        func grab(_ pane: PaneView) -> CGPoint {
+            let tab = source.topBar.subviews.compactMap { $0 as? TerminalTab }.first { $0.pane === pane }!
+            tab.layoutSubtreeIfNeeded()
+            return tab.convert(CGPoint(x: 28, y: 12), to: nil)
+        }
+        func send(_ type: NSEvent.EventType, _ point: CGPoint) {
+            window.sendEvent(mouseEvent(type, point, window))
+        }
+        func previewIsVisible() -> Bool {
+            NSApp.windows.contains { $0 is TerminalDragPreview && $0.isVisible }
+        }
+
+        let start = grab(panes[0])
+        let below = CGPoint(x: start.x + 100, y: start.y - 95)
+        precondition(window.frame.contains(window.convertPoint(toScreen: below)))
+        send(.leftMouseDown, start)
+        send(.leftMouseDragged, below)
+        precondition(previewIsVisible() && source.panes == panes, "Lift the tab before moving its terminal")
+        send(.leftMouseDragged, start)
+        send(.leftMouseUp, start)
+        precondition(!previewIsVisible() && windowControllers.count == 1)
+
+        send(.leftMouseDown, start)
+        send(.leftMouseDragged, below)
+        send(.leftMouseUp, below)
+        guard windowControllers.count == 2, let firstDetached = windowControllers.last else {
+            preconditionFailure("Pulling below the tab strip must create a standalone window")
+        }
+        precondition(firstDetached.showsTabs && firstDetached.panes == [panes[0]] && firstDetached.focused === panes[0])
+        precondition(source.panes == [panes[1], panes[2]] && source.focused === panes[2])
+        precondition(!previewIsVisible())
+
+        window.makeKeyAndOrderFront(nil)
+        let next = grab(panes[2])
+        let outside = CGPoint(x: -80, y: next.y)
+        send(.leftMouseDown, next)
+        send(.leftMouseDragged, outside)
+        precondition(previewIsVisible())
+        send(.leftMouseUp, outside)
+        guard windowControllers.count == 3, let secondDetached = windowControllers.last else {
+            preconditionFailure("Dropping outside the source window must detach the tab")
+        }
+        precondition(secondDetached.showsTabs && secondDetached.panes == [panes[2]])
+        precondition(source.panes == [panes[1]] && source.focused === panes[1])
+        precondition(panes.allSatisfy { $0.terminal.process.running } && panes.map { $0.terminal.process.shellPid } == pids)
+        precondition(!previewIsVisible())
+        if DebugHooks.env["ONYX_HOME"] != nil {
+            let saved = SessionState.load(paths)?.windows
+            precondition(saved?.count == 3 && saved?.allSatisfy { $0.panes.count == 1 && $0.selectedTab == 0 } == true)
+        }
+        report(dir, "PASS: tab tear-off from the strip and outside the window, return to strip, same live shells, saved standalone windows")
     }
 
     /// Exercise the actual Command-N menu action while preserving every live terminal.
@@ -250,7 +359,11 @@ extension AppDelegate {
         let panes = windowControllers.flatMap(\.panes)
         precondition(panes.map(\.codexSession) == expected.map(Optional.init),
                      "Every pane must observe its own Codex conversation ID")
-        precondition(panes.allSatisfy { $0.headerTitle == "codex" }, "Conversation IDs must not become pane labels")
+        precondition(panes.allSatisfy { CodexSessions.parseTerminalTitle($0.headerTitle) == nil },
+                     "Conversation IDs must not become pane labels")
+        if let names = DebugHooks.env["ONYX_EXPECT_CODEX_TITLES"]?.split(separator: ",").map(String.init) {
+            precondition(panes.map(\.headerTitle) == names, "Each pane must show its own Codex task title")
+        }
         precondition(panes.allSatisfy { !$0.visibleText().contains { $0.contains("Resume a previous session") } },
                      "Known conversations must bypass the picker")
         saveSession()
@@ -724,7 +837,7 @@ extension AppDelegate {
             report(dir, "snapshot step \(step) window \(w): \(c.panes.count) panes \(summary)")
             for (i, p) in c.panes.enumerated() {
                 let t = p.getTerminalSize()
-                report(dir, "  pane \(i) closeAs=[Close \(c.closeName(for: p))?] cursor=\(p.terminal.getTerminal().options.cursorStyle) focused=\(c.focused === p) scrollbar=\(p.terminal.subviews.contains { $0 is NSScroller && !$0.isHidden }) width=\(Int(p.terminal.frame.width)) used=\(Int(p.terminal.getOptimalFrameSize().width)) top=[\(p.topLine())] title=[\(p.headerTitle)] running=\(p.terminal.process.running) busy=\(p.isBusy) risk=\(p.closeRisk) size=\(t.cols)x\(t.rows) lines=\(t.lines): \(p.visibleText().suffix(Int(DebugHooks.env["ONYX_LINES"] ?? "2") ?? 2))")
+                report(dir, "  pane \(i) closeAs=[Close \(c.closeName(for: p))?] cursor=\(p.terminal.getTerminal().options.cursorStyle) focused=\(c.focused === p) scrollbar=\(p.terminal.subviews.contains { $0 is NSScroller && !$0.isHidden }) width=\(Int(p.terminal.frame.width)) used=\(Int(p.terminal.getOptimalFrameSize().width)) top=[\(p.topLine())] title=[\(p.headerTitle)] running=\(p.terminal.process.running) working=\(p.isWorking) busy=\(p.isBusy) risk=\(p.closeRisk) size=\(t.cols)x\(t.rows) lines=\(t.lines): \(p.visibleText().suffix(Int(DebugHooks.env["ONYX_LINES"] ?? "2") ?? 2))")
             }
             // The terminal leaves its default background transparent (the layer shows black
             // behind it on screen), so lay the picture over black as the window looks.

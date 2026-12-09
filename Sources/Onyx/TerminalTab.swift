@@ -1,20 +1,64 @@
 import AppKit
+import OnyxCore
 
-final class TitleBarButton: NSButton {
+class TitleBarButton: NSButton {
     override var mouseDownCanMoveWindow: Bool { false }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
+private final class TabSelectButton: TitleBarButton {
+    var onDrag: ((TerminalTab.DragPhase, NSEvent) -> Void)?
+    private var pressEvent: NSEvent?
+    private var dragging = false
+
+    override func resetCursorRects() {
+        super.resetCursorRects()
+        addCursorRect(bounds, cursor: .openHand)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        pressEvent = event
+        dragging = false
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let pressEvent else { return }
+        let pressLocation = pressEvent.locationInWindow
+        let point = event.locationInWindow
+        if !dragging {
+            guard hypot(point.x - pressLocation.x, point.y - pressLocation.y) > 4 else { return }
+            dragging = true
+            onDrag?(.began, pressEvent)
+        }
+        onDrag?(.moved, event)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard pressEvent != nil else { return }
+        pressEvent = nil
+        if dragging {
+            dragging = false
+            onDrag?(.ended, event)
+        } else if bounds.contains(convert(event.locationInWindow, from: nil)) {
+            sendAction(action, to: target)
+        }
+    }
+}
+
 final class TerminalTab: NSView {
+    enum DragPhase { case began, moved, ended }
+
     let pane: PaneView
-    private let selectButton = TitleBarButton()
+    private let selectButton = TabSelectButton()
     private let closeButton = HoverButton(title: "×")
     private let dot = CALayer()
     private var title = ""
     private var selected = false
+    private var working = false
 
     var onSelect: ((PaneView) -> Void)?
     var onClose: ((PaneView) -> Void)?
+    var onDrag: ((TerminalTab, DragPhase, NSEvent) -> Void)?
 
     init(pane: PaneView) {
         self.pane = pane
@@ -24,12 +68,17 @@ final class TerminalTab: NSView {
         layer?.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
         layer?.addSublayer(dot)
         dot.cornerRadius = 2.5
+        dot.backgroundColor = Theme.dotIdle.cgColor
 
         selectButton.isBordered = false
         selectButton.alignment = .left
         selectButton.setAccessibilityRole(.radioButton)
         selectButton.target = self
         selectButton.action = #selector(selectTapped)
+        selectButton.onDrag = { [weak self] phase, event in
+            guard let self else { return }
+            self.onDrag?(self, phase, event)
+        }
         addSubview(selectButton)
 
         closeButton.target = self
@@ -51,14 +100,15 @@ final class TerminalTab: NSView {
     }
 
     func update(selected: Bool) {
+        updateActivity()
         let name = pane.headerTitle
         guard title != name || self.selected != selected else { return }
         title = name
         self.selected = selected
         let style = NSMutableParagraphStyle()
         style.firstLineHeadIndent = 22
-        style.lineBreakMode = .byTruncatingMiddle
-        selectButton.attributedTitle = NSAttributedString(string: name, attributes: [
+        style.lineBreakMode = name.hasPrefix("/") || name.hasPrefix("~/") ? .byTruncatingMiddle : .byTruncatingTail
+        selectButton.attributedTitle = NSAttributedString(string: PaneTitle.tabLabel(name), attributes: [
             .font: Theme.ui(11.5, selected ? .semibold : .medium),
             .foregroundColor: selected ? Theme.headerTextFocused : Theme.headerText,
             .paragraphStyle: style,
@@ -68,8 +118,32 @@ final class TerminalTab: NSView {
         selectButton.setAccessibilityValue(selected ? 1 : 0)
         closeButton.toolTip = "Close \(name)"
         closeButton.setAccessibilityLabel("Close \(name)")
-        layer?.backgroundColor = (selected ? Theme.borderIdle : Theme.divider).cgColor
-        dot.backgroundColor = (selected ? Theme.accent : Theme.dotIdle).cgColor
+        layer?.backgroundColor = (selected ? Theme.tabSelected : Theme.divider).cgColor
+    }
+
+    func updateActivity() {
+        let isWorking = pane.isWorking
+        if working != isWorking {
+            working = isWorking
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            dot.backgroundColor = (isWorking ? Theme.dotWorking : Theme.dotIdle).cgColor
+            CATransaction.commit()
+        }
+
+        let animationKey = "activity"
+        if !isWorking || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            dot.removeAnimation(forKey: animationKey)
+        } else if dot.animation(forKey: animationKey) == nil {
+            let blink = CABasicAnimation(keyPath: "opacity")
+            blink.fromValue = 1
+            blink.toValue = 0.25
+            blink.duration = 0.55
+            blink.autoreverses = true
+            blink.repeatCount = .infinity
+            blink.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            dot.add(blink, forKey: animationKey)
+        }
     }
 
     @objc private func selectTapped() { onSelect?(pane) }

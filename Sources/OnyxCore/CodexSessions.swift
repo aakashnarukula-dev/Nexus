@@ -12,6 +12,15 @@ public struct CodexSessions: Sendable {
         configDir = URL(fileURLWithPath: env["CODEX_HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? home + "/.codex")
     }
 
+    /// Codex omits the thread name while it is still empty. Split once so a name can contain pipes.
+    public static func parseTerminalTitle(_ title: String) -> (session: String, name: String?)? {
+        let separator = title.range(of: " | ")
+        let session = separator.map { String(title[..<$0.lowerBound]) } ?? title
+        guard isSessionTitle(session) else { return nil }
+        let name = separator.map { title[$0.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines) }
+        return (session, name.flatMap { $0.isEmpty ? nil : $0 })
+    }
+
     public static func isSessionTitle(_ title: String) -> Bool {
         if UUID(uuidString: title) != nil { return true }
         // Codex shortens the title's thread item, including an ellipsis.

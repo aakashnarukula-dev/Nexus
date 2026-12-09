@@ -6,6 +6,16 @@ struct CodexSessionsTests {
     let first = "01a1f325-83ee-7cf0-8f86-3035e0d4af5d"
     let second = "01a1e8ee-079c-7492-94e6-92714624eb78"
 
+    @Test func terminalTitleCarriesTheSessionSeparatelyFromItsName() {
+        let shortened = String(first.prefix(29)) + "..."
+        let named = CodexSessions.parseTerminalTitle(shortened + " | Fix loading | desktop")
+        #expect(named?.session == shortened)
+        #expect(named?.name == "Fix loading | desktop")
+        #expect(CodexSessions.parseTerminalTitle(first)?.session == first)
+        #expect(CodexSessions.parseTerminalTitle(first)?.name == nil)
+        #expect(CodexSessions.parseTerminalTitle("Shell | Other title") == nil)
+    }
+
     @Test func titlesIdentifyEachPaneWithoutUsingFolderOrRecency() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }

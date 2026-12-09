@@ -60,14 +60,16 @@ struct ClaudeSessionsTests {
     @Test func readsTheSessionOfARunningClaude() throws {
         let dir = try fakeClaudeDir(pid: 4242, id: id, cwd: "/Users/me/Developer", transcript: true)
         let s = ClaudeSessions(configDir: dir).running(pid: 4242)
-        #expect(s == .init(id: id, cwd: "/Users/me/Developer", working: false))
+        #expect(s == .init(id: id, cwd: "/Users/me/Developer", status: "idle"))
         #expect(ClaudeSessions(configDir: dir).running(pid: 4243) == nil)
     }
 
     @Test func claudeIsWorkingWhileBusyOrWaitingForAnAnswer() throws {
         for (status, working) in [("busy", true), ("waiting", true), ("idle", false)] {
             let dir = try fakeClaudeDir(pid: 9, id: id, cwd: "/tmp", transcript: false, status: status)
-            #expect(ClaudeSessions(configDir: dir).running(pid: 9)?.working == working)
+            let session = ClaudeSessions(configDir: dir).running(pid: 9)
+            #expect(session?.working == working)
+            #expect(session?.activelyWorking == (status == "busy"))
         }
     }
 

@@ -333,8 +333,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
 
     private func detachedWindowFrame(for pane: PaneView, from source: WindowController, at point: NSPoint) -> NSRect {
         let style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
-        let contentSize = CGSize(width: max(pane.frame.width + Theme.margin * 2, 640),
-                                 height: max(pane.frame.height + Theme.topBarHeight + Theme.margin * 2, 400))
+        let contentSize = source.showsTabs ? defaultFrame.size : CGSize(
+            width: max(pane.frame.width + Theme.margin * 2, 640),
+            height: max(pane.frame.height + Theme.topBarHeight + Theme.margin * 2, 400))
         let size = source.panes.count == 1 && source.window?.styleMask.contains(.fullScreen) != true
             ? source.window?.frame.size ?? contentSize
             : NSWindow.frameRect(forContentRect: NSRect(origin: .zero, size: contentSize), styleMask: style).size
@@ -366,6 +367,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
             saveSession()
             return
         }
+        tearOffPane(pane, from: source, at: point)
+    }
+
+    func tearOffPane(_ pane: PaneView, from source: WindowController, at point: NSPoint) {
+        guard source.panes.contains(pane) else { return }
         finishPaneDrag()
         let frame = detachedWindowFrame(for: pane, from: source, at: point)
         // Pulling the only pane moves its existing window instead of destroying and recreating it.
@@ -377,6 +383,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
             return
         }
         let fullScreen = source.window?.styleMask.contains(.fullScreen) == true
+        let showsTabs = source.showsTabs
         let style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         let c = WindowController(owner: self, frame: NSWindow.contentRect(forFrameRect: frame, styleMask: style))
         if fullScreen {
@@ -386,6 +393,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
         c.showWindow(nil)
         source.detach(pane)
         c.adopt(pane)
+        if showsTabs { c.setTabsVisible(true) }
         saveSession()
     }
 

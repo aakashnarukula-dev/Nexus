@@ -11,7 +11,7 @@ public enum PaneEnv {
         var command = resuming ? "codex resume" : "codex"
         if resuming, let validID { command += " \(validID)" }
         // Per-invocation title transport; leave the user's global Codex configuration alone.
-        command += " --dangerously-bypass-approvals-and-sandbox -c 'tui.terminal_title=[\"session-id\"]' --model gpt-6.2-sol -c 'model_reasoning_effort=\"high\"' -c 'service_tier=\"fast\"'"
+        command += " --dangerously-bypass-approvals-and-sandbox -c 'tui.terminal_title=[\"session-id\",\"thread-name\"]' --model gpt-6.2-sol -c 'model_reasoning_effort=\"high\"' -c 'service_tier=\"fast\"'"
         // An empty/deleted chat may have emitted a title but have no resumable history.
         // Fall back once on CLI failure, never on a user interrupt (130) or successful exit.
         if resuming, validID != nil {
@@ -158,5 +158,16 @@ public enum PaneTitle {
               !CharacterSet.alphanumerics.union(.punctuationCharacters).contains(first),
               title.dropFirst().first == " " else { return title }
         return String(title.dropFirst(2))
+    }
+
+    public static func tabLabel(_ title: String) -> String {
+        let name = plain(title)
+        let limit = 32
+        guard name.count > limit, !name.hasPrefix("/"), !name.hasPrefix("~/") else { return name }
+        let prefix = name.prefix(limit - 1)
+        if let space = prefix.lastIndex(where: \.isWhitespace), prefix[..<space].count >= 24 {
+            return prefix[..<space] + "…"
+        }
+        return prefix + "…"
     }
 }

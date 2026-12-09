@@ -86,7 +86,9 @@ public struct ClaudeSessions: Sendable {
         public let id: String
         public let cwd: String
         /// Answering, or waiting for the user (a permission prompt); false when idle at its prompt.
-        public let working: Bool
+        public var working: Bool { status.map { $0 != "idle" } ?? true }
+        public var activelyWorking: Bool { status == "busy" }
+        let status: String?
     }
 
     public let configDir: URL
@@ -110,7 +112,7 @@ public struct ClaudeSessions: Sendable {
               (obj["pid"] as? NSNumber)?.int32Value == pid,
               let id = obj["sessionId"] as? String, Self.isSessionId(id),
               let cwd = obj["cwd"] as? String else { return nil }
-        return Running(id: id, cwd: cwd, working: (obj["status"] as? String).map { $0 != "idle" } ?? true)
+        return Running(id: id, cwd: cwd, status: obj["status"] as? String)
     }
 
     /// Claude writes a conversation to `projects/<folder>/<id>.jsonl` once it has a message;

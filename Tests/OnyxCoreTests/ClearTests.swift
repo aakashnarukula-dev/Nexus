@@ -40,4 +40,11 @@ struct PaneTitleTests {
         #expect(PaneTitle.plain("vim") == "vim")
         #expect(PaneTitle.plain("") == "")
     }
+
+    @Test func tabLabelsKeepShortNamesAndTrimLongTaskTitlesAtAWord() {
+        #expect(PaneTitle.tabLabel("Fix recovery editor loading") == "Fix recovery editor loading")
+        #expect(PaneTitle.tabLabel("✳ Review tab drag and terminal session persistence") == "Review tab drag and terminal…")
+        let path = "~/Developer/long-project-folder-name"
+        #expect(PaneTitle.tabLabel(path) == path)
+    }
 }
