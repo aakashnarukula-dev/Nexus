@@ -124,12 +124,19 @@ Built on your Mac, so Gatekeeper doesn't block it. To update: `git pull && scrip
 
 New terminals start in `~/Developer`, or your home folder if that doesn't exist.
 
+Each terminal keeps up to 2,500 lines of scrollback in memory by default. To change the
+limit, set `"scrollbackLines"` in `~/Library/Application Support/Onyx/settings.json` while
+Onyx is closed. Use 0 to disable scrollback or up to 10,000 for a longer history.
+
 ## Build
 
 ```
 scripts/test.sh      # unit tests (Swift Testing)
 scripts/bundle.sh    # release build -> /Applications/Onyx.app
 ```
+
+Use `scripts/bundle.sh --clean-build-cache` to reclaim SwiftPM build space after installation.
+The next build will compile from scratch.
 
 SwiftTerm v1.20.0 is vendored in `Vendor/SwiftTerm` with its Metal shader left out of the
 build (the Command Line Tools have no `metal` compiler; Onyx uses the CoreText renderer).

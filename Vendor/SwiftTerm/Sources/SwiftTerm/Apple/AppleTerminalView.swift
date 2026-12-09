@@ -693,15 +693,22 @@ extension TerminalView {
             DispatchQueue.main.async { [weak self] in self?.updateTextBlinkLifecycle() }
             return
         }
-        let blinkRows = visibleBlinkRows()
-        let canBlink = window != nil && textBlinkApplicationActive
-            && !textBlinkMotionReduced && !blinkRows.isEmpty
-        guard canBlink else {
+        #if os(macOS)
+        if isPresentationHidden {
+            textBlinkTimer?.invalidate()
+            textBlinkTimer = nil
+            textBlinkVisible = true
+            return
+        }
+        #endif
+        let canBlink = window != nil && textBlinkApplicationActive && !textBlinkMotionReduced
+        let blinkRows = canBlink ? visibleBlinkRows() : []
+        guard !blinkRows.isEmpty else {
             textBlinkTimer?.invalidate()
             textBlinkTimer = nil
             if !textBlinkVisible {
                 textBlinkVisible = true
-                invalidateTextBlinkRows(blinkRows)
+                invalidateTextBlinkRows(canBlink ? blinkRows : visibleBlinkRows())
             }
             return
         }
@@ -2313,6 +2320,9 @@ extension TerminalView {
     func updateDisplay (notifyAccessibility: Bool)
     {
         defer { pendingDisplay = false }
+        #if os(macOS)
+        guard !isPresentationHidden else { return }
+        #endif
         if terminal.synchronizedOutputActive {
             return
         }
@@ -2521,8 +2531,6 @@ extension TerminalView {
     {
         updateTextBlinkLifecycle()
         updateDisplay (notifyAccessibility: true)
-        updateDebugDisplay()
-        pendingDisplay = false
     }
     
     //
@@ -2534,19 +2542,17 @@ extension TerminalView {
     // It is also cheap, so should be called when new data has been posted or received.
     func queuePendingDisplay ()
     {
+        #if os(macOS)
+        guard !isPresentationHidden else { return }
+        #endif
         if terminal.synchronizedOutputActive {
             return
         }
         // throttle
-        if !pendingDisplay {
-            let fps60 = 16670000
-            // let fps30 = 16670000*2
-            let fpsDelay = fps60
-            pendingDisplay = true
-            DispatchQueue.main.asyncAfter(
-                deadline: DispatchTime (uptimeNanoseconds: DispatchTime.now().uptimeNanoseconds + UInt64 (fpsDelay)),
-                execute: updateDisplay)
-        } else {
+        guard !pendingDisplay else { return }
+        pendingDisplay = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + .nanoseconds(16_670_000)) { [weak self] in
+            self?.updateDisplay()
         }
     }
 

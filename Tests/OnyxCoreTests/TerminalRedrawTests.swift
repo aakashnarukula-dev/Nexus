@@ -4,6 +4,27 @@ import Testing
 
 @MainActor
 struct TerminalRedrawTests {
+    @Test func hiddenTabProcessesOutputAndRedrawsWhenShown() async throws {
+        _ = NSApplication.shared
+        let parent = NSView(frame: NSRect(x: 0, y: 0, width: 400, height: 240))
+        let terminal = TrackingTerminalView(frame: parent.bounds)
+        terminal.notifyUpdateChanges = true
+        parent.addSubview(terminal)
+        let blank = try pixels(in: terminal)
+        try await Task.sleep(for: .milliseconds(100))
+        let originalUpdates = terminal.updates
+
+        parent.isHidden = true
+        terminal.feed(text: "\u{1b}[H\u{1b}[42mOutput in a hidden tab\u{1b}[0m")
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(terminal.updates == originalUpdates)
+
+        parent.isHidden = false
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(terminal.updates > originalUpdates)
+        #expect(try pixels(in: terminal) != blank)
+    }
+
     @Test func resizingDuringSynchronizedOutputKeepsDrawingThePreviousFrame() throws {
         _ = NSApplication.shared
         let terminal = TerminalView(frame: NSRect(x: 0, y: 0, width: 400, height: 240))
@@ -54,5 +75,13 @@ struct TerminalRedrawTests {
         context.cgContext.translateBy(x: 0, y: -y)
         terminal.draw(NSRect(x: 0, y: y, width: CGFloat(width), height: CGFloat(height)))
         return try #require(bitmap.representation(using: .png, properties: [:]))
+    }
+}
+
+private final class TrackingTerminalView: LocalProcessTerminalView {
+    var updates = 0
+
+    override func rangeChanged(source: TerminalView, startY: Int, endY: Int) {
+        updates += 1
     }
 }

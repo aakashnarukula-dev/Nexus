@@ -24,9 +24,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
         }
         if usesRealHome {
             // Kept current all the time, so a force quit or crash still leaves it behind.
-            sessionTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            let timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.saveSession() }
             }
+            timer.tolerance = 0.2
+            sessionTimer = timer
         }
         NSApp.activate(ignoringOtherApps: true)
         DistributedNotificationCenter.default().addObserver(
@@ -213,6 +215,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
 
     private var claude: ClaudeSessions { PaneView.claude }
     private var sessionTimer: Timer?
+    private var lastSavedSession: SessionState?
     private var terminating = false
     /// Test runs (`ONYX_SNAPSHOT`) leave the real session and settings alone unless given their own ONYX_HOME.
     private var usesRealHome: Bool {
@@ -264,7 +267,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
                          columns: c.grid.columnCounts,
                          selectedTab: c.showsTabs ? c.focused.flatMap { c.panes.firstIndex(of: $0) } ?? 0 : nil)
         }
-        try? SessionState(windows: windows).save(paths)
+        let session = SessionState(windows: windows)
+        guard session != lastSavedSession else { return }
+        if (try? session.save(paths)) != nil {
+            lastSavedSession = session
+        }
     }
 
     func makePane(for controller: WindowController, restoring: SessionState.Pane?, assistant: Assistant?) -> PaneView {
@@ -288,7 +295,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
                 resuming = restoring
             }
         }
-        let pane = PaneView(cwd: cwd, fontSize: CGFloat(settings.fontSize))
+        let pane = PaneView(cwd: cwd, fontSize: CGFloat(settings.fontSize), scrollbackLines: settings.scrollbackLimit)
         pane.assistant = selected
         pane.resuming = resuming
         pane.isPinned = restoring?.isPinned ?? false

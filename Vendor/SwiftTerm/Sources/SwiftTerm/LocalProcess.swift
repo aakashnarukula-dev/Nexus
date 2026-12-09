@@ -101,8 +101,8 @@ public class LocalProcess {
     // the PTY read; the kernel PTY buffer fills and the child blocks in
     // write(), exactly like any other terminal. Reads resume once the backlog
     // drains below the low-water mark.
-    private let pendingHighWaterBytes = 4 * 1024 * 1024
-    private let pendingLowWaterBytes = 1 * 1024 * 1024
+    private let pendingHighWaterBytes = 512 * 1024
+    private let pendingLowWaterBytes = 128 * 1024
     private var pendingBytes = 0
     private var readSuspendedForBackpressure = false
     
@@ -129,13 +129,13 @@ public class LocalProcess {
         self.usesMainQueue = self.dispatchQueue === DispatchQueue.main
     }
 
-    // Returns false when the backlog passed the high-water mark; the caller
-    // must then skip re-arming the PTY read (drainReceivedData resumes it).
-    private func enqueueReceivedData(_ bytes: [UInt8]) -> Bool {
+    // Pause only on the final delivery of a read. Otherwise the consumer can
+    // start a second read while the current operation is still delivering data.
+    private func enqueueReceivedData(_ bytes: [UInt8], finishedRead: Bool) -> Bool {
         pendingLock.lock()
         pendingChunks.append(bytes)
         pendingBytes += bytes.count
-        let keepReading = pendingBytes < pendingHighWaterBytes
+        let keepReading = !finishedRead || pendingBytes < pendingHighWaterBytes
         if !keepReading {
             readSuspendedForBackpressure = true
         }
@@ -168,8 +168,10 @@ public class LocalProcess {
             pendingLock.lock()
             if pendingChunkIndex < pendingChunks.count {
                 chunk = pendingChunks[pendingChunkIndex]
+                pendingChunks[pendingChunkIndex] = []
                 pendingChunkIndex += 1
-                if pendingChunkIndex >= pendingChunkFlushThreshold {
+                if pendingChunkIndex >= pendingChunkFlushThreshold,
+                   pendingChunkIndex >= pendingChunks.count - pendingChunkIndex {
                     pendingChunks.removeFirst(pendingChunkIndex)
                     pendingChunkIndex = 0
                 }
@@ -329,7 +331,7 @@ public class LocalProcess {
         //    otherwise.
         var keepReading = true
         if usesMainQueue {
-            keepReading = enqueueReceivedData(b)
+            keepReading = enqueueReceivedData(b, finishedRead: done)
         } else {
             dispatchQueue.sync {
                 self.delegate?.dataReceived(slice: b[...])

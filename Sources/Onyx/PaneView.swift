@@ -28,9 +28,10 @@ final class PaneView: NSView, @preconcurrency LocalProcessTerminalViewDelegate {
     private var programActivity: (owner: pid_t, isWorking: Bool)?
 
     /// Builds the view; the shell starts on `start(shell:args:env:)`.
-    init(cwd: String, fontSize: CGFloat) {
+    init(cwd: String, fontSize: CGFloat, scrollbackLines: Int) {
         self.cwd = cwd
-        terminal = OnyxTerminalView(frame: .zero)
+        let options = TerminalOptions(scrollback: scrollbackLines, kittyImageCacheLimitBytes: 32 * 1024 * 1024)
+        terminal = OnyxTerminalView(frame: .zero, options: options)
         super.init(frame: .zero)
         wantsLayer = true
         layer?.backgroundColor = Theme.background.cgColor
@@ -51,8 +52,6 @@ final class PaneView: NSView, @preconcurrency LocalProcessTerminalViewDelegate {
             self?.receiveProgramActivity(String(decoding: bytes, as: UTF8.self))
         }
         terminal.processDelegate = self
-        // Terminal.app keeps 10,000 lines by default; SwiftTerm's default is 500.
-        terminal.changeScrollback(10_000)
         // No scroll bar (trackpad / wheel still scroll); SwiftTerm gives its width back to the text.
         terminal.subviews.compactMap { $0 as? NSScroller }.forEach { $0.isHidden = true }
 
@@ -526,6 +525,10 @@ final class PaneHeader: NSView {
 final class OnyxTerminalView: LocalProcessTerminalView {
     private var activatingClick: Int?  // event number of the click that may bring the window forward
     private var swallowing = false      // that click's down … up is in progress
+
+    // Output can scroll thousands of rows per second. Onyx hides the scrollbar and
+    // has no scroll listener, so there's no AppKit control to update for each row.
+    override func scrolled(source terminal: Terminal, yDisp: Int) {}
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
         activatingClick = event?.eventNumber

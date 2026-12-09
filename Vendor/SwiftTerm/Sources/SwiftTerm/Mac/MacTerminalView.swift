@@ -800,8 +800,22 @@ open class TerminalView: NSView, NSTextInputClient, NSUserInterfaceValidations, 
 #endif
     }
 
+    // A hidden tab still consumes PTY output. Only its presentation waits until it is visible.
+    var isPresentationHidden: Bool {
+        Thread.isMainThread && isHiddenOrHasHiddenAncestor
+    }
+
+    open override func viewDidHide() {
+        super.viewDidHide()
+        updateTextBlinkLifecycle()
+    }
+
     open override func viewDidUnhide() {
         super.viewDidUnhide()
+        guard let terminal else { return }
+        terminal.updateFullScreen()
+        updateScroller()
+        queuePendingDisplay()
 #if canImport(MetalKit)
         if isMetalRendererEligibleForRetry {
             requestMetalDisplay()

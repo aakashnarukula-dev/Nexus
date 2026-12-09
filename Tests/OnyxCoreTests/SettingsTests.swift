@@ -23,6 +23,18 @@ struct SettingsTests {
         #expect(Settings.load(paths).fontSize == 15)
         #expect(Settings.load(paths).assistant == .claude)
         #expect(Settings.load(paths).askForAssistant)
+        #expect(Settings.load(paths).scrollbackLimit == 2_500)
+    }
+
+    @Test func scrollbackIsBoundedWithoutDiscardingOtherSettings() throws {
+        let decoder = JSONDecoder()
+        let negative = try decoder.decode(Settings.self, from: Data(#"{"scrollbackLines":-1}"#.utf8))
+        let excessive = try decoder.decode(Settings.self, from: Data(#"{"scrollbackLines":90000}"#.utf8))
+        let invalid = try decoder.decode(Settings.self, from: Data(#"{"scrollbackLines":"bad","fontSize":16}"#.utf8))
+        #expect(negative.scrollbackLimit == 0)
+        #expect(excessive.scrollbackLimit == 10_000)
+        #expect(invalid.scrollbackLimit == 2_500)
+        #expect(invalid.fontSize == 16)
     }
 
     @Test func roundTrip() throws {
@@ -31,6 +43,7 @@ struct SettingsTests {
         s.fontSize = 16
         s.assistant = .codex
         s.askForAssistant = false
+        s.scrollbackLines = 5_000
         try s.save(paths)
         #expect(Settings.load(paths) == s)
     }

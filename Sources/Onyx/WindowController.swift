@@ -129,12 +129,14 @@ final class WindowController: NSWindowController, NSWindowDelegate, PaneViewDele
         content.postsFrameChangedNotifications = true
         layoutAll()
         // Keep pane headers in step with the shell's folder / the running program, like Terminal.
-        titleTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+        let timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.panes.forEach { $0.refreshTitle() }
                 self?.updateTabTitles()
             }
         }
+        timer.tolerance = 0.1
+        titleTimer = timer
     }
 
     private var titleTimer: Timer?
