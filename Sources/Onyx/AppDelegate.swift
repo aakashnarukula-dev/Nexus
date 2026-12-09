@@ -309,17 +309,63 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
 
     func windowControllerDidClose(_ controller: WindowController) {
         controllers.removeAll { $0 === controller }
-        saveSession()  // a window closed on purpose doesn't come back
+        if !transferringTab { saveSession() }
     }
 
     /// Respect stacking order: a full window or the source blocks windows underneath it.
-    private func paneDropTarget(from source: WindowController, at point: NSPoint) -> WindowController? {
+    private func dropWindow(at point: NSPoint) -> WindowController? {
         for window in NSApp.orderedWindows where window.isVisible && !window.isMiniaturized
             && window.alphaValue > 0 && window.isOnActiveSpace && window.frame.contains(point) {
-            guard let controller = controllers.first(where: { $0.window === window }) else { continue }
-            return controller !== source && controller.canAddPane ? controller : nil
+            if let controller = controllers.first(where: { $0.window === window }) { return controller }
         }
         return nil
+    }
+
+    private func paneDropTarget(from source: WindowController, at point: NSPoint) -> WindowController? {
+        guard let target = dropWindow(at: point), target !== source, target.canAddPane else { return nil }
+        return target
+    }
+
+    private weak var tabDropPreview: WindowController?
+    private var transferringTab = false
+
+    private func tabDropTarget(for pane: PaneView, from source: WindowController,
+                               at point: NSPoint, grab: CGPoint) -> (window: WindowController, index: Int)? {
+        guard let target = dropWindow(at: point), target !== source,
+              let index = target.incomingTabSlot(for: pane, at: point, grab: grab) else { return nil }
+        return (target, index)
+    }
+
+    func updateTabDrop(_ pane: PaneView, from source: WindowController, at point: NSPoint, grab: CGPoint) -> Bool {
+        let target = tabDropTarget(for: pane, from: source, at: point, grab: grab)
+        if tabDropPreview !== target?.window {
+            clearTabDrop()
+            tabDropPreview = target?.window
+        }
+        if let target { target.window.previewIncomingTab(pane, at: target.index) }
+        return target != nil
+    }
+
+    func clearTabDrop() {
+        tabDropPreview?.clearIncomingTab()
+        tabDropPreview = nil
+    }
+
+    func finishTabDrop(_ pane: PaneView, from source: WindowController, at point: NSPoint, grab: CGPoint, frame: NSRect) {
+        let target = tabDropTarget(for: pane, from: source, at: point, grab: grab)
+        source.cancelTabDrag()
+        guard let target else {
+            tearOffPane(pane, from: source, at: point, frame: frame)
+            return
+        }
+        transferringTab = true
+        defer {
+            transferringTab = false
+            saveSession()
+        }
+        source.detach(pane)
+        target.window.adopt(pane, at: target.index)
+        target.window.window?.makeKeyAndOrderFront(nil)
     }
 
     func updatePaneDrag(from source: WindowController, at point: NSPoint) -> Bool {
@@ -383,10 +429,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
         tearOffPane(pane, from: source, at: point)
     }
 
-    func tearOffPane(_ pane: PaneView, from source: WindowController, at point: NSPoint) {
+    private func tearOffPane(_ pane: PaneView, from source: WindowController, at point: NSPoint, frame: NSRect? = nil) {
         guard source.panes.contains(pane) else { return }
         finishPaneDrag()
-        let frame = detachedWindowFrame(for: pane, from: source, at: point)
+        let frame = frame ?? detachedWindowFrame(for: pane, from: source, at: point)
         // Pulling the only pane moves its existing window instead of destroying and recreating it.
         if source.panes.count == 1, source.window?.styleMask.contains(.fullScreen) != true {
             source.window?.setFrame(frame, display: true)

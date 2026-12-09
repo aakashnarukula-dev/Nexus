@@ -195,3 +195,56 @@ final class TerminalTab: NSView {
     @objc private func closeTapped() { onClose?(pane) }
     @objc private func pinTapped() { onTogglePin?(pane) }
 }
+
+/// A nonactivating window for the live pane while its original tab handles the mouse gesture.
+final class TabDragWindow: NSPanel {
+    static let style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable,
+                                           .fullSizeContentView, .nonactivatingPanel]
+
+    init(pane: PaneView, size: CGSize, at point: CGPoint, grab: CGPoint) {
+        let frame = Self.frame(at: point, size: size, grab: grab)
+        super.init(contentRect: NSWindow.contentRect(forFrameRect: frame, styleMask: Self.style),
+                   styleMask: Self.style, backing: .buffered, defer: false)
+        isReleasedWhenClosed = false
+        ignoresMouseEvents = true
+        hidesOnDeactivate = false
+        level = .floating
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        title = "Onyx"
+        titleVisibility = .hidden
+        titlebarAppearsTransparent = true
+        appearance = NSAppearance(named: .darkAqua)
+        backgroundColor = Theme.background
+
+        let content = NSView(frame: NSRect(origin: .zero, size: frame.size))
+        contentView = content
+        let topBar = TopBar(frame: CGRect(x: 0, y: content.bounds.height - Theme.topBarHeight,
+                                          width: content.bounds.width, height: Theme.topBarHeight))
+        let tab = TerminalTab(pane: pane)
+        tab.frame = CGRect(x: Theme.tabStripInset, y: 4, width: 204, height: Theme.topBarHeight - 4)
+        tab.update(selected: true)
+        topBar.addSubview(tab)
+        pane.removeFromSuperview()
+        pane.showsHeader = false
+        pane.isHidden = false
+        pane.frame = CGRect(x: Theme.margin, y: Theme.margin, width: content.bounds.width - Theme.margin * 2,
+                            height: topBar.frame.minY - Theme.margin * 2)
+        content.addSubview(pane)
+        content.addSubview(topBar)
+        setFrame(frame, display: false)
+    }
+
+    static func frame(at point: CGPoint, size: CGSize, grab: CGPoint) -> CGRect {
+        CGRect(x: point.x - Theme.tabStripInset - min(max(grab.x, 0), 204),
+               y: point.y - size.height + Theme.topBarHeight - grab.y, width: size.width, height: size.height)
+    }
+
+    func follow(_ point: CGPoint, grab: CGPoint, docking: Bool) {
+        if docking {
+            if isVisible { orderOut(nil) }
+        } else {
+            setFrameOrigin(Self.frame(at: point, size: frame.size, grab: grab).origin)
+            if !isVisible { orderFrontRegardless() }
+        }
+    }
+}

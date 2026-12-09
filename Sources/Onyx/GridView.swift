@@ -117,7 +117,7 @@ final class GridView: NSView {
         super.layout()
         guard move == nil, insertionPreview == nil else { return }  // drag previews place panes themselves
         if let displayedTab {
-            for pane in panes {
+            for pane in panes where pane.superview === self {
                 pane.isHidden = pane !== displayedTab
                 if pane === displayedTab {
                     pane.showsHeader = false
@@ -486,15 +486,6 @@ final class TerminalDragPreview: NSPanel {
 
     convenience init(pane: PaneView, screenFrame: NSRect) {
         self.init(image: Self.snapshot(pane), screenFrame: screenFrame)
-    }
-
-    convenience init(tab: TerminalTab, screenFrame: NSRect) {
-        let image = NSImage(size: tab.bounds.size)
-        if let snapshot = tab.bitmapImageRepForCachingDisplay(in: tab.bounds) {
-            tab.cacheDisplay(in: tab.bounds, to: snapshot)
-            image.addRepresentation(snapshot)
-        }
-        self.init(image: image, screenFrame: screenFrame)
     }
 
     private init(image snapshot: NSImage?, screenFrame: NSRect) {

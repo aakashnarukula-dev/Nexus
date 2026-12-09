@@ -18,6 +18,7 @@ import SwiftTerm
     static let danger = hex(0xa04040)
     static let headerHeight: CGFloat = 24
     static let topBarHeight: CGFloat = 30
+    static let tabStripInset: CGFloat = 78
     static let gap: CGFloat = 5         // between terminals
     static let margin: CGFloat = 5      // around the grid
     static let cornerRadius: CGFloat = 10

@@ -274,8 +274,8 @@ extension AppDelegate {
         let pids = panes.map { $0.terminal.process.shellPid }
         source.setTabsVisible(true, selecting: 2)
 
-        func grab(_ pane: PaneView) -> CGPoint {
-            let tab = source.topBar.subviews.compactMap { $0 as? TerminalTab }.first { $0.pane === pane }!
+        func grab(_ pane: PaneView, in controller: WindowController) -> CGPoint {
+            let tab = controller.topBar.subviews.compactMap { $0 as? TerminalTab }.first { $0.pane === pane }!
             tab.layoutSubtreeIfNeeded()
             return tab.convert(CGPoint(x: 28, y: 12), to: nil)
         }
@@ -283,48 +283,76 @@ extension AppDelegate {
             window.sendEvent(mouseEvent(type, point, window))
         }
         func previewIsVisible() -> Bool {
-            NSApp.windows.contains { $0 is TerminalDragPreview && $0.isVisible }
+            NSApp.windows.contains { $0 is TabDragWindow && $0.isVisible }
         }
 
-        let start = grab(panes[0])
+        let start = grab(panes[0], in: source)
         let below = CGPoint(x: start.x + 100, y: start.y - 95)
         precondition(window.frame.contains(window.convertPoint(toScreen: below)))
         send(.leftMouseDown, start)
         send(.leftMouseDragged, below)
-        precondition(previewIsVisible() && source.panes == panes, "Lift the tab before moving its terminal")
+        precondition(previewIsVisible() && source.panes == panes && panes[0].window is TabDragWindow,
+                     "The live terminal must follow the pointer before release")
         send(.leftMouseDragged, start)
         send(.leftMouseUp, start)
-        precondition(!previewIsVisible() && windowControllers.count == 1)
+        precondition(!previewIsVisible() && windowControllers.count == 1 && panes[0].superview === source.grid)
 
         send(.leftMouseDown, start)
         send(.leftMouseDragged, below)
         send(.leftMouseUp, below)
-        guard windowControllers.count == 2, let firstDetached = windowControllers.last else {
+        guard windowControllers.count == 2, let firstDetached = windowControllers.last,
+              let detachedWindow = firstDetached.window else {
             preconditionFailure("Pulling below the tab strip must create a standalone window")
         }
         precondition(firstDetached.showsTabs && firstDetached.panes == [panes[0]] && firstDetached.focused === panes[0])
         precondition(source.panes == [panes[1], panes[2]] && source.focused === panes[2])
         precondition(!previewIsVisible())
 
+        let returnPoint = window.convertPoint(toScreen: grab(panes[2], in: source))
+        let dock = detachedWindow.convertPoint(fromScreen: returnPoint)
+        func dragBackToStrip() {
+            let grabPoint = grab(panes[0], in: firstDetached)
+            detachedWindow.sendEvent(mouseEvent(.leftMouseDown, grabPoint, detachedWindow))
+            detachedWindow.sendEvent(mouseEvent(.leftMouseDragged, dock, detachedWindow))
+            let stripHasIncomingTab = source.topBar.subviews.compactMap { $0 as? TerminalTab }.contains { $0.pane === panes[0] }
+            precondition(stripHasIncomingTab && !previewIsVisible() && detachedWindow.alphaValue == 0,
+                         "The destination strip makes room while the detached window is hidden")
+            precondition(source.panes == [panes[1], panes[2]] && panes[0].window is TabDragWindow,
+                         "Docking remains provisional until release")
+        }
+
+        dragBackToStrip()
+        NSApp.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                                        windowNumber: detachedWindow.windowNumber, context: nil,
+                                        characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}",
+                                        isARepeat: false, keyCode: 53)!)
+        detachedWindow.sendEvent(mouseEvent(.leftMouseUp, dock, detachedWindow))
+        precondition(detachedWindow.alphaValue == 1 && panes[0].superview === firstDetached.grid
+                     && source.panes == [panes[1], panes[2]])
+        dragBackToStrip()
+        detachedWindow.sendEvent(mouseEvent(.leftMouseUp, dock, detachedWindow))
+        precondition(windowControllers.count == 1 && source.panes == [panes[1], panes[0], panes[2]]
+                     && source.focused === panes[0] && panes[0].superview === source.grid)
+
         window.makeKeyAndOrderFront(nil)
-        let next = grab(panes[2])
+        let next = grab(panes[2], in: source)
         let outside = CGPoint(x: -80, y: next.y)
         send(.leftMouseDown, next)
         send(.leftMouseDragged, outside)
         precondition(previewIsVisible())
         send(.leftMouseUp, outside)
-        guard windowControllers.count == 3, let secondDetached = windowControllers.last else {
+        guard windowControllers.count == 2, let secondDetached = windowControllers.last else {
             preconditionFailure("Dropping outside the source window must detach the tab")
         }
         precondition(secondDetached.showsTabs && secondDetached.panes == [panes[2]])
-        precondition(source.panes == [panes[1]] && source.focused === panes[1])
+        precondition(source.panes == [panes[1], panes[0]] && source.focused === panes[0])
         precondition(panes.allSatisfy { $0.terminal.process.running } && panes.map { $0.terminal.process.shellPid } == pids)
         precondition(!previewIsVisible())
         if DebugHooks.env["ONYX_HOME"] != nil {
             let saved = SessionState.load(paths)?.windows
-            precondition(saved?.count == 3 && saved?.allSatisfy { $0.panes.count == 1 && $0.selectedTab == 0 } == true)
+            precondition(saved?.map { $0.panes.count } == [2, 1] && saved?.map(\.selectedTab) == [1, 0])
         }
-        report(dir, "PASS: tab tear-off from the strip and outside the window, return to strip, same live shells, saved standalone windows")
+        report(dir, "PASS: live tab tear-off, return while dragging, docking preview and Escape, exact insertion slot, original shells, saved windows")
     }
 
     /// Exercise the actual Command-N menu action while preserving every live terminal.
