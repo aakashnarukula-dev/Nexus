@@ -48,11 +48,13 @@ final class WindowController: NSWindowController, NSWindowDelegate, PaneViewDele
     private let countLabel = NSTextField(labelWithString: "")
     private let layoutButton = TitleBarButton()
     private let tabBaseline = CALayer()
-    private let tabInsertionMarker = CALayer()
     private var tabs: [TerminalTab] = []
+    private var tabFrames: [CGRect] = []
     private struct TabDrag {
         let tab: TerminalTab
         let grab: CGPoint
+        let source: Int
+        var destination: Int
         var preview: TerminalDragPreview?
     }
     private var tabDrag: TabDrag?
@@ -103,11 +105,6 @@ final class WindowController: NSWindowController, NSWindowDelegate, PaneViewDele
         tabBaseline.backgroundColor = Theme.borderIdle.cgColor
         topBar.layer?.addSublayer(tabBaseline)
         tabBaseline.isHidden = true
-        tabInsertionMarker.backgroundColor = Theme.accent.cgColor
-        tabInsertionMarker.cornerRadius = 1
-        tabInsertionMarker.isHidden = true
-        topBar.layer?.addSublayer(tabInsertionMarker)
-
         addButton.fontSize = 17
         addButton.toolTip = "New terminal (⌘N)"
         addButton.target = self
@@ -145,6 +142,7 @@ final class WindowController: NSWindowController, NSWindowDelegate, PaneViewDele
 
     @objc private func layoutAll() {
         guard let content = window?.contentView else { return }
+        cancelTabDrag()
         let b = content.bounds
         topBar.frame = CGRect(x: 0, y: b.height - Theme.topBarHeight, width: b.width, height: Theme.topBarHeight)
         grid.frame = CGRect(x: 0, y: 0, width: b.width, height: b.height - Theme.topBarHeight)
@@ -156,14 +154,14 @@ final class WindowController: NSWindowController, NSWindowDelegate, PaneViewDele
         layoutButton.frame = CGRect(x: topBar.bounds.width - 40, y: (h - 24) / 2, width: 28, height: 24)
         tabBaseline.frame = CGRect(x: 0, y: h - 1, width: topBar.bounds.width, height: 1)
         var x: CGFloat = 78
-        if !tabs.isEmpty {
-            let available = layoutButton.frame.minX - x - 34
-            let width = max(0, min(204, floor(available / CGFloat(tabs.count)) - 3))
-            for tab in tabs {
-                tab.frame = CGRect(x: x, y: 4, width: width, height: h - 4)
-                x += width + 3
-            }
+        let available = layoutButton.frame.minX - x - 34
+        let width = max(0, min(204, floor(available / CGFloat(max(tabs.count, 1))) - 3))
+        tabFrames = tabs.map { _ in
+            let frame = CGRect(x: x, y: 4, width: width, height: h - 4)
+            x += width + 3
+            return frame
         }
+        positionTabs(tabs)
         addButton.frame = CGRect(x: x, y: (h - 22) / 2, width: 24, height: 22)
         countLabel.sizeToFit()
         countLabel.frame.origin = CGPoint(x: addButton.frame.maxX + 6, y: (h - countLabel.frame.height) / 2)
@@ -234,61 +232,87 @@ final class WindowController: NSWindowController, NSWindowDelegate, PaneViewDele
     private func handleTabDrag(_ tab: TerminalTab, _ phase: TerminalTab.DragPhase, _ event: NSEvent) {
         guard let window else { return }
         if phase == .began {
-            guard tabs.contains(tab) else { return }
+            guard let index = tabs.firstIndex(of: tab) else { return }
             cancelTabDrag()
+            let press = topBar.convert(event.locationInWindow, from: nil)
+            let visible = tab.presentedFrame
+            tab.place(in: visible.contains(press) ? visible : tab.frame, animated: false)
             let frame = tab.convert(tab.bounds, to: nil)
             let grab = CGPoint(x: event.locationInWindow.x - frame.minX, y: event.locationInWindow.y - frame.minY)
-            tabDrag = TabDrag(tab: tab, grab: grab)
-            tab.alphaValue = 0.55
+            tabDrag = TabDrag(tab: tab, grab: grab, source: index, destination: index)
+            tab.layer?.zPosition = 1
             NSCursor.closedHand.push()
             tabEscapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
                 guard event.keyCode == 53 else { return event }
-                self?.cancelTabDrag()
+                self?.cancelTabDrag(animated: true)
                 return nil
             }
             return
         }
-        guard let drag = tabDrag, drag.tab === tab, let from = tabs.firstIndex(of: tab) else { return }
+        guard let drag = tabDrag, drag.tab === tab else { return }
         let point = topBar.convert(event.locationInWindow, from: nil)
         let screenPoint = window.convertPoint(toScreen: event.locationInWindow)
         // Pulling below the strip also lets a tab detach from a maximized window.
         let tearsOff = point.y > topBar.bounds.maxY + 20 || !window.frame.contains(screenPoint)
-        if phase == .ended {
-            cancelTabDrag()
-            if tearsOff {
+        if tearsOff {
+            if phase == .ended {
+                cancelTabDrag()
                 host?.tearOffPane(tab.pane, from: self, at: screenPoint)
                 return
             }
-            guard let slot = tabInsertionSlot(at: point, movingFrom: from) else { return }
-            let destination = slot > from ? slot - 1 : slot
-            moveTab(from: from, to: destination)
-            return
-        }
-        if tearsOff {
-            tabInsertionMarker.isHidden = true
             if drag.preview == nil {
                 let frame = window.convertToScreen(tab.convert(tab.bounds, to: nil))
                 tabDrag?.preview = TerminalDragPreview(tab: tab, screenFrame: frame)
+                tab.place(in: tabFrames[drag.source], animated: false)
+                tab.alphaValue = 0.55
+                previewTabDestination(drag.source, drag: drag)
             }
             tabDrag?.preview?.follow(screenPoint, grab: drag.grab, joining: false)
             return
         }
+
+        let placement = tabPlacement(at: point, drag: drag)
+        if phase == .ended {
+            if placement.destination != drag.source {
+                tabs = GridLayout.moving(tabs, from: drag.source, to: placement.destination)
+                panes = tabs.map(\.pane)
+                grid.setPanes(panes, columns: grid.columnCounts)
+            }
+            cancelTabDrag(animated: true)
+            return
+        }
         drag.preview?.close()
         tabDrag?.preview = nil
-        let slot = tabInsertionSlot(at: point, movingFrom: from)
-        tabInsertionMarker.isHidden = slot == nil
-        if let slot {
-            let boundary = (slot < tabs.count ? tabs[slot].frame.minX : addButton.frame.minX) - 1.5
-            tabInsertionMarker.frame = CGRect(x: floor(boundary), y: 6, width: 2, height: topBar.bounds.height - 8)
-        }
+        tab.alphaValue = 1
+        tab.place(in: placement.frame, animated: false)
+        previewTabDestination(placement.destination, drag: drag)
     }
 
-    private func tabInsertionSlot(at point: CGPoint, movingFrom index: Int) -> Int? {
-        guard let first = tabs.first, topBar.bounds.contains(point),
-              point.x >= first.frame.minX, point.x < layoutButton.frame.minX else { return nil }
-        let pointerSlot = tabs.firstIndex(where: { point.x < $0.frame.midX }) ?? tabs.count
-        let slot = tabInsertionIndex(pointerSlot, pinned: tabs[index].pane.isPinned)
-        return slot == index || slot == index + 1 ? nil : slot
+    private func tabPlacement(at point: CGPoint, drag: TabDrag) -> (frame: CGRect, destination: Int) {
+        let boundary = panes.prefix(while: \.isPinned).count
+        let range = drag.tab.pane.isPinned ? 0...(boundary - 1) : boundary...(tabs.count - 1)
+        let x = min(max(point.x - drag.grab.x, tabFrames[range.lowerBound].minX), tabFrames[range.upperBound].minX)
+        var frame = tabFrames[drag.source]
+        frame.origin.x = x
+
+        guard topBar.bounds.contains(point), point.x >= tabFrames[0].minX,
+              point.x < layoutButton.frame.minX else { return (frame, drag.source) }
+        let closest = range.min { abs(tabFrames[$0].minX - x) < abs(tabFrames[$1].minX - x) }
+        return (frame, closest ?? drag.source)
+    }
+
+    private func previewTabDestination(_ destination: Int, drag: TabDrag) {
+        guard destination != drag.destination else { return }
+        tabDrag?.destination = destination
+        let order = GridLayout.moving(tabs, from: drag.source, to: destination)
+        positionTabs(order, animated: true, excluding: drag.tab)
+    }
+
+    private func positionTabs(_ order: [TerminalTab], animated: Bool = false, excluding draggedTab: TerminalTab? = nil) {
+        let slide = animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        for (tab, frame) in zip(order, tabFrames) where tab !== draggedTab {
+            tab.place(in: frame, animated: slide)
+        }
     }
 
     private func tabInsertionIndex(_ index: Int, pinned: Bool) -> Int {
@@ -296,15 +320,16 @@ final class WindowController: NSWindowController, NSWindowDelegate, PaneViewDele
         return pinned ? min(index, boundary) : max(index, boundary)
     }
 
-    private func cancelTabDrag() {
+    private func cancelTabDrag(animated: Bool = false) {
         guard let drag = tabDrag else { return }
         drag.preview?.close()
         drag.tab.alphaValue = 1
+        drag.tab.layer?.zPosition = 0
         tabDrag = nil
-        tabInsertionMarker.isHidden = true
         if let tabEscapeMonitor { NSEvent.removeMonitor(tabEscapeMonitor) }
         tabEscapeMonitor = nil
         NSCursor.pop()
+        positionTabs(tabs, animated: animated)
     }
 
     private func updateTabTitles() {

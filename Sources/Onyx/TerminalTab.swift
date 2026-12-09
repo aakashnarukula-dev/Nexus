@@ -48,6 +48,7 @@ private final class TabSelectButton: TitleBarButton {
 final class TerminalTab: NSView {
     enum DragPhase { case began, moved, ended }
 
+    private static let slideAnimationKey = "tabSlide"
     let pane: PaneView
     private let selectButton = TabSelectButton()
     private let closeButton = HoverButton(title: "×")
@@ -106,6 +107,32 @@ final class TerminalTab: NSView {
     required init?(coder: NSCoder) { fatalError("not used") }
 
     override var isFlipped: Bool { true }
+
+    var presentedFrame: CGRect {
+        guard let layer, layer.animation(forKey: Self.slideAnimationKey) != nil,
+              let presentation = layer.presentation() else { return frame }
+        return frame.offsetBy(dx: presentation.frame.minX - layer.frame.minX, dy: 0)
+    }
+
+    func place(in newFrame: CGRect, animated: Bool) {
+        let key = Self.slideAnimationKey
+        if !animated { layer?.removeAnimation(forKey: key) }
+        guard frame != newFrame else { return }
+        let previousX = presentedFrame.minX
+        frame = newFrame
+        // Keep hit testing and layout in the destination frame while Core Animation
+        // carries the pixels from their current position, including on a quick reversal.
+        if animated, abs(previousX - newFrame.minX) > 0.5 {
+            let slide = CABasicAnimation(keyPath: "transform.translation.x")
+            slide.fromValue = previousX - newFrame.minX
+            slide.toValue = 0
+            slide.duration = 0.18
+            slide.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            layer?.add(slide, forKey: key)
+        } else {
+            layer?.removeAnimation(forKey: key)
+        }
+    }
 
     override func layout() {
         super.layout()

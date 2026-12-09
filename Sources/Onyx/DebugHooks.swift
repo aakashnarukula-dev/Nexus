@@ -58,7 +58,12 @@ enum DebugHooks {
             case "u": app.releasePane()
             case "h": app.checkPaneDrag()
             case "l": app.checkPaneLayout()
-            case "B": app.checkTabLayout(dir)
+            case "B":
+                Task { @MainActor in
+                    await app.checkTabLayout(dir)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: next)
+                }
+                return
             case "T": app.checkTabTearOff(dir)
             case "i": if let k = Int(step.dropFirst()) { app.checkTabPin(at: k, dir: dir) }
             case "F":  // switch to Finder, so Onyx is in the background
@@ -131,7 +136,7 @@ extension AppDelegate {
         report(dir, "PASS: tab \(wasPinned ? "unpinned" : "pinned") via context menu, correct position and icon, same running terminal")
     }
 
-    func checkTabLayout(_ dir: String) {
+    func checkTabLayout(_ dir: String) async {
         guard let controller = windowControllers.last, let window = controller.window, controller.panes.count == 2 else {
             preconditionFailure("Tab layout check needs two test terminals")
         }
@@ -179,12 +184,28 @@ extension AppDelegate {
         precondition(Array(controller.panes.prefix(2)) == panes && controller.panes.count == 6)
         assertSelected(controller.panes[5])
         snapshot(to: dir, step: 91)
+        try? await Task.sleep(for: .milliseconds(50))
 
         let original = controller.panes
         let originalPIDs = original.map { $0.terminal.process.shellPid }
         let sixTabs = bar.subviews.compactMap { $0 as? TerminalTab }
+        let slots = sixTabs.map(\.frame)
         func send(_ type: NSEvent.EventType, _ point: CGPoint) {
             window.sendEvent(mouseEvent(type, point, window))
+        }
+        func checkSlide(_ tab: TerminalTab, from start: CGFloat, to end: CGFloat) async {
+            guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+            precondition(tab.layer?.animationKeys()?.isEmpty == false, "Expected a tab slide")
+            CATransaction.flush()
+            let deadline = CACurrentMediaTime() + 0.16
+            var positions: [CGFloat] = []
+            repeat {
+                try? await Task.sleep(for: .milliseconds(16))
+                let x = tab.presentedFrame.minX
+                if x > min(start, end) + 1 && x < max(start, end) - 1 { return }
+                positions.append(x)
+            } while CACurrentMediaTime() < deadline
+            preconditionFailure("Expected the tab to slide from \(start) to \(end), sampled \(positions)")
         }
         let start = sixTabs[0].convert(CGPoint(x: 28, y: 12), to: nil)
         let end = sixTabs[5].convert(CGPoint(x: sixTabs[5].bounds.width * 0.7, y: 12), to: nil)
@@ -193,12 +214,20 @@ extension AppDelegate {
         send(.leftMouseUp, start)
         assertSelected(original[0])
         send(.leftMouseDown, start)
+        let halfway = CGPoint(x: start.x + (slots[1].minX - slots[0].minX) * 0.7, y: start.y)
+        send(.leftMouseDragged, halfway)
+        precondition(abs(sixTabs[0].frame.minX - slots[0].minX - (halfway.x - start.x)) < 1,
+                     "The grabbed tab must stay under the pointer")
+        precondition(sixTabs[1].frame == slots[0] && controller.panes == original,
+                     "Neighbors must make room while the original order stays uncommitted")
+        await checkSlide(sixTabs[1], from: slots[1].minX, to: slots[0].minX)
         send(.leftMouseDragged, end)
-        precondition(sixTabs[0].alphaValue < 1 && controller.panes == original)
+        precondition(sixTabs[0].frame == slots[5] && sixTabs[5].frame == slots[4] && controller.panes == original)
+        precondition(sixTabs[0].alphaValue == 1, "Keep the tab visible above the moving neighbors")
         snapshot(to: dir, step: 92)
         send(.leftMouseDragged, outside)
         send(.leftMouseUp, outside)
-        precondition(sixTabs[0].alphaValue == 1 && controller.panes == original)
+        precondition(sixTabs.map(\.frame) == slots && controller.panes == original)
 
         send(.leftMouseDown, start)
         send(.leftMouseDragged, end)
@@ -207,13 +236,17 @@ extension AppDelegate {
                                         charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53)!)
         send(.leftMouseDragged, end)
         send(.leftMouseUp, end)
-        precondition(sixTabs[0].alphaValue == 1 && controller.panes == original)
+        precondition(sixTabs.map(\.frame) == slots && controller.panes == original)
 
         send(.leftMouseDown, start)
-        send(.leftMouseDragged, end)
-        send(.leftMouseUp, end)
+        let nearEndX = slots[5].minX - (slots[5].minX - slots[4].minX) * 0.25
+        let nearEnd = CGPoint(x: start.x + nearEndX - slots[0].minX, y: start.y)
+        send(.leftMouseDragged, nearEnd)
+        precondition(abs(sixTabs[0].frame.minX - nearEndX) < 1, "Re-grabbing after Escape must track the new press")
+        send(.leftMouseUp, nearEnd)
         precondition(controller.panes == Array(original.dropFirst()) + [original[0]])
         precondition(controller.grid.panes == controller.panes && controller.grid.columnCounts == GridLayout.columns(for: 6))
+        await checkSlide(sixTabs[0], from: nearEndX, to: slots[5].minX)
         assertSelected(original[0])
         precondition(NSApp.mainMenu?.performKeyEquivalent(with: shortcut) == true)
         assertSelected(original[2])
@@ -230,7 +263,7 @@ extension AppDelegate {
         assertSelected(controller.panes[4])
         controller.close(panes[0])
         assertSelected(controller.panes[3])
-        report(dir, "PASS: layout, tab clicks, drag in both directions, drop outside, Escape, shortcuts in new order, live shells, add and close")
+        report(dir, "PASS: layout, pointer tracking, animated tab shifts and drop, drag in both directions, Escape, live shells, shortcuts, add and close")
     }
 
     func checkTabTearOff(_ dir: String) {
