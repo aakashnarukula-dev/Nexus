@@ -16,8 +16,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
         settings = Settings.load(paths)
         updateAssistantMenu()
         zshDir = (try? ZshIntegration.write(to: paths.home.appendingPathComponent("zsh")).path) ?? ""
-        if let saved = usesRealHome ? SessionState.load(paths) : nil, askToReopen(saved) {
+        if let saved = usesRealHome ? SessionState.load(paths) : nil, shouldReopen(saved) {
             saved.windows.forEach(reopen)
+            controllers.first { $0.panes.contains(where: \.isPinned) }?.window?.makeKeyAndOrderFront(nil)
         } else {
             newWindow(nil)
         }
@@ -218,9 +219,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
         DebugHooks.env["ONYX_SNAPSHOT"] == nil || DebugHooks.env["ONYX_HOME"] != nil
     }
 
-    /// Asks whether to bring back last time's terminals, when they held Claude conversations
-    /// (empty terminals aren't worth asking about). Test runs reopen without asking.
-    private func askToReopen(_ saved: SessionState) -> Bool {
+    /// A pin opts in to automatic restore. Other workspaces can reopen through the launch prompt.
+    private func shouldReopen(_ saved: SessionState) -> Bool {
+        if saved.windows.contains(where: { $0.panes.prefix(GridLayout.maxPanes).contains(where: \.isPinned) }) {
+            return true
+        }
         let n = saved.conversations(where: claude.hasTranscript).count
             + saved.windows.flatMap(\.panes).filter { $0.assistant == .codex }.count
         guard n > 0 else { return false }
@@ -248,7 +251,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
         let panes = saved.panes.isEmpty ? [nil] : saved.panes.prefix(GridLayout.maxPanes).map { Optional($0) }
         panes.forEach { c.addPane(restoring: $0, assistant: settings.assistant, at: c.panes.count) }
         c.grid.restoreColumns(saved.columns)
-        if let selected = saved.selectedTab { c.setTabsVisible(true, selecting: selected) }
+        if let selected = c.panes.firstIndex(where: \.isPinned) ?? saved.selectedTab {
+            c.setTabsVisible(true, selecting: selected)
+        }
     }
 
     func saveSession() {
@@ -286,6 +291,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
         let pane = PaneView(cwd: cwd, fontSize: CGFloat(settings.fontSize))
         pane.assistant = selected
         pane.resuming = resuming
+        pane.isPinned = restoring?.isPinned ?? false
         let base = ProcessInfo.processInfo.environment
         let launch = PaneEnv.launch(shell: shell, firstCommand: DebugHooks.paneCommand ?? command,
                                     zdotdir: zshDir, userZdotdir: base["ZDOTDIR"])

@@ -31,6 +31,7 @@ final class TopBar: NSView {
 @MainActor protocol WindowControllerDelegate: AnyObject {
     func makePane(for controller: WindowController, restoring: SessionState.Pane?, assistant: Assistant?) -> PaneView
     func windowControllerDidClose(_ controller: WindowController)
+    func saveSession()
     func movePane(_ pane: PaneView, from source: WindowController, toScreenPoint point: NSPoint)
     func tearOffPane(_ pane: PaneView, from source: WindowController, at point: NSPoint)
     func updatePaneDrag(from source: WindowController, at point: NSPoint) -> Bool
@@ -187,6 +188,13 @@ final class WindowController: NSWindowController, NSWindowDelegate, PaneViewDele
         tabBaseline.isHidden = !visible
         countLabel.isHidden = visible
         updateLayoutButton()
+        if visible {
+            let ordered = panes.filter(\.isPinned) + panes.filter { !$0.isPinned }
+            if ordered != panes {
+                panes = ordered
+                grid.setPanes(panes, columns: grid.columnCounts)
+            }
+        }
         rebuildTabs()
         activate(pane)
     }
@@ -198,12 +206,27 @@ final class WindowController: NSWindowController, NSWindowDelegate, PaneViewDele
             let tab = TerminalTab(pane: pane)
             tab.onSelect = { [weak self] in self?.activate($0) }
             tab.onClose = { [weak self] in self?.userClose($0) }
+            tab.onTogglePin = { [weak self] in self?.togglePin($0) }
             tab.onDrag = { [weak self] tab, phase, event in self?.handleTabDrag(tab, phase, event) }
             topBar.addSubview(tab)
             return tab
         } : []
         updateTabTitles()
         layoutTopBar()
+    }
+
+    private func togglePin(_ pane: PaneView) {
+        guard let from = panes.firstIndex(of: pane) else { return }
+        pane.isPinned.toggle()
+        let destination = pane.isPinned ? 0 : panes.filter(\.isPinned).count
+        moveTab(from: from, to: destination)
+        host?.saveSession()
+    }
+
+    private func moveTab(from: Int, to: Int) {
+        panes = GridLayout.moving(panes, from: from, to: to)
+        grid.setPanes(panes, columns: grid.columnCounts)
+        rebuildTabs()
     }
 
     private func handleTabDrag(_ tab: TerminalTab, _ phase: TerminalTab.DragPhase, _ event: NSEvent) {
@@ -236,9 +259,7 @@ final class WindowController: NSWindowController, NSWindowDelegate, PaneViewDele
             }
             guard let slot = tabInsertionSlot(at: point, movingFrom: from) else { return }
             let destination = slot > from ? slot - 1 : slot
-            panes = GridLayout.moving(panes, from: from, to: destination)
-            grid.setPanes(panes, columns: grid.columnCounts)
-            rebuildTabs()
+            moveTab(from: from, to: destination)
             return
         }
         if tearsOff {
@@ -263,8 +284,14 @@ final class WindowController: NSWindowController, NSWindowDelegate, PaneViewDele
     private func tabInsertionSlot(at point: CGPoint, movingFrom index: Int) -> Int? {
         guard let first = tabs.first, topBar.bounds.contains(point),
               point.x >= first.frame.minX, point.x < layoutButton.frame.minX else { return nil }
-        let slot = tabs.firstIndex(where: { point.x < $0.frame.midX }) ?? tabs.count
+        let pointerSlot = tabs.firstIndex(where: { point.x < $0.frame.midX }) ?? tabs.count
+        let slot = tabInsertionIndex(pointerSlot, pinned: tabs[index].pane.isPinned)
         return slot == index || slot == index + 1 ? nil : slot
+    }
+
+    private func tabInsertionIndex(_ index: Int, pinned: Bool) -> Int {
+        let boundary = panes.prefix(while: \.isPinned).count
+        return pinned ? min(index, boundary) : max(index, boundary)
     }
 
     private func cancelTabDrag() {
@@ -338,7 +365,8 @@ final class WindowController: NSWindowController, NSWindowDelegate, PaneViewDele
     func adopt(_ pane: PaneView, at index: Int? = nil) {
         guard canAddPane else { return }
         pane.delegate = self
-        panes.insert(pane, at: min(max(index ?? panes.count, 0), panes.count))
+        let slot = min(max(index ?? panes.count, 0), panes.count)
+        panes.insert(pane, at: showsTabs ? tabInsertionIndex(slot, pinned: pane.isPinned) : slot)
         grid.setPanes(panes, animated: true)
         updateCount()
         grid.layoutSubtreeIfNeeded()

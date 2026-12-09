@@ -9,21 +9,25 @@ public struct SessionState: Codable, Equatable, Sendable {
         public var claudeSession: String?
         public var codexSession: String?
         public var assistant: Assistant?
+        public var isPinned: Bool
 
-        public init(cwd: String, claudeSession: String?, assistant: Assistant? = .claude, codexSession: String? = nil) {
+        public init(cwd: String, claudeSession: String?, assistant: Assistant? = .claude,
+                    codexSession: String? = nil, isPinned: Bool = false) {
             self.cwd = cwd
             self.claudeSession = claudeSession
             self.assistant = assistant
             self.codexSession = codexSession
+            self.isPinned = isPinned
         }
 
-        private enum CodingKeys: String, CodingKey { case cwd, claudeSession, codexSession, assistant }
+        private enum CodingKeys: String, CodingKey { case cwd, claudeSession, codexSession, assistant, isPinned }
 
         public init(from decoder: Decoder) throws {
             let values = try decoder.container(keyedBy: CodingKeys.self)
             cwd = try values.decode(String.self, forKey: .cwd)
             claudeSession = try values.decodeIfPresent(String.self, forKey: .claudeSession)
             codexSession = try values.decodeIfPresent(String.self, forKey: .codexSession)
+            isPinned = try values.decodeIfPresent(Bool.self, forKey: .isPinned) ?? false
             // Old sessions omitted this key for Claude; explicit null now means a plain shell.
             assistant = values.contains(.assistant)
                 ? try values.decodeIfPresent(Assistant.self, forKey: .assistant) : .claude
@@ -35,6 +39,7 @@ public struct SessionState: Codable, Equatable, Sendable {
             try values.encodeIfPresent(claudeSession, forKey: .claudeSession)
             try values.encodeIfPresent(codexSession, forKey: .codexSession)
             try values.encode(assistant, forKey: .assistant)
+            if isPinned { try values.encode(isPinned, forKey: .isPinned) }
         }
     }
 

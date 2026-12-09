@@ -18,6 +18,9 @@ final class PaneView: NSView, @preconcurrency LocalProcessTerminalViewDelegate {
     private var closed = false
 
     var isFocused = false { didSet { updateFocusLook() } }
+    var isPinned = false {
+        didSet { if !isPinned { pinnedConversation = nil } }
+    }
 
     private let cwd: String
     private var programTitle: String?
@@ -199,6 +202,20 @@ final class PaneView: NSView, @preconcurrency LocalProcessTerminalViewDelegate {
     /// What to reopen this terminal as: the assistant conversation running in it (in its
     /// folder), else the shell's folder.
     func sessionPane(_ claude: ClaudeSessions) -> SessionState.Pane {
+        var saved = currentSessionPane(claude)
+        if isPinned {
+            // Keep the last conversation available when its assistant returns to the shell.
+            if saved.codexSession != nil || saved.claudeSession != nil {
+                pinnedConversation = saved
+            } else if let pinnedConversation {
+                saved = pinnedConversation
+            }
+        }
+        saved.isPinned = isPinned
+        return saved
+    }
+
+    private func currentSessionPane(_ claude: ClaudeSessions) -> SessionState.Pane {
         let shell = terminal.process.shellPid
         guard !closed, terminal.process.running, shell > 0 else { return resuming ?? .init(cwd: cwd, claudeSession: nil, assistant: assistant) }
         if let title = codexSessionTitle, let pid = codexOwner, kill(pid, 0) == 0 {
@@ -221,6 +238,7 @@ final class PaneView: NSView, @preconcurrency LocalProcessTerminalViewDelegate {
     /// The saved conversation this pane was reopened to resume, until its assistant is identified.
     var assistant: Assistant? = .claude
     var resuming: SessionState.Pane?
+    private var pinnedConversation: SessionState.Pane?
 
     /// Claude's own records of its sessions, shared by every pane.
     static let claude = ClaudeSessions()

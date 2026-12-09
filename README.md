@@ -31,6 +31,10 @@ or outside the window to open it in its own window. The dot pulses green while t
 works and turns gray when it stops. Running sessions keep going in both layouts, and returning
 to pane view restores the grid arrangement.
 
+Right-click a tab and choose **Pin Tab** to move it to the front and mark it with a pin icon.
+Onyx automatically reopens the saved workspace when it contains a pinned tab and starts on a
+pinned conversation. Right-click and choose **Unpin Tab** to remove the pin.
+
 Layout follows the count: 1 full, 2 side by side, 3 side by side.
 Terminals 4–6 fill the empty lower slots from left to right. Drag a lower terminal by its
 header onto any part of a full-height pane in this three-column layout to place it beneath
@@ -56,9 +60,9 @@ own title — for Claude, the task it is working on, renamed as the task changes
 Closing the last window keeps Onyx running, like Terminal; click the Dock icon for a new one.
 
 **Reopening.** Onyx keeps a record of what is open (`~/Library/Application Support/Onyx/session.json`,
-updated every 2 s), so after quitting — or a force quit or crash — the next launch asks
-"Reopen your last terminals?" and can bring back the same windows, terminals and order, each
-Claude back in its conversation
+updated every 2 s). After quitting or a crash, it can bring back the same windows, terminals and
+order. If there are no pins, Onyx asks before reopening the saved conversations. Each Claude
+terminal returns to its conversation
 (`claude --dangerously-skip-permissions --resume <id>`, in the folder Claude ran in). Which conversation
 a terminal holds is read from Claude's own `~/.claude/sessions/<pid>.json`, so a Claude you
 started yourself, or one after `/clear`, is followed too. A conversation with no messages yet

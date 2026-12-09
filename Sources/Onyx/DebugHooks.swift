@@ -60,6 +60,7 @@ enum DebugHooks {
             case "l": app.checkPaneLayout()
             case "B": app.checkTabLayout(dir)
             case "T": app.checkTabTearOff(dir)
+            case "i": if let k = Int(step.dropFirst()) { app.checkTabPin(at: k, dir: dir) }
             case "F":  // switch to Finder, so Onyx is in the background
                 NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == "com.apple.finder" }?.activate()
             case "C":  // C<pane>: one click in the middle of pane <pane>'s terminal, through the window
@@ -95,6 +96,41 @@ enum DebugHooks {
 }
 
 extension AppDelegate {
+    func checkTabPin(at index: Int, dir: String) {
+        guard let controller = windowControllers.last, let window = controller.window,
+              controller.panes.indices.contains(index) else { preconditionFailure("Pin check needs a tab") }
+        if !controller.showsTabs { controller.setTabsVisible(true) }
+        let pane = controller.panes[index]
+        let wasPinned = pane.isPinned
+        let pid = pane.terminal.process.shellPid
+        func tabForPane() -> TerminalTab {
+            controller.topBar.subviews.compactMap { $0 as? TerminalTab }.first { $0.pane === pane }!
+        }
+        let tab = tabForPane()
+        tab.layoutSubtreeIfNeeded()
+        let click = CGPoint(x: tab.bounds.midX, y: tab.bounds.midY)
+        let event = mouseEvent(.rightMouseDown, tab.convert(click, to: nil), window)
+        guard let menu = tab.hitTest(tab.convert(click, to: controller.topBar))?.menu(for: event) else {
+            preconditionFailure("Right-clicking the tab body must provide a menu")
+        }
+        precondition(menu.items.first?.title == (wasPinned ? "Unpin Tab" : "Pin Tab"))
+        menu.performActionForItem(at: 0)
+
+        precondition(pane.isPinned != wasPinned && pane.terminal.process.shellPid == pid && pane.terminal.process.running)
+        let destination = pane.isPinned ? 0 : controller.panes.filter(\.isPinned).count
+        precondition(controller.panes[destination] === pane && controller.grid.panes == controller.panes)
+        let hasIcon = tabForPane().subviews.contains { view in
+            guard let icon = view as? NSImageView else { return false }
+            return icon.image != nil && !icon.isHidden
+        }
+        precondition(hasIcon == pane.isPinned, "The tab icon must reflect the pin")
+        if DebugHooks.env["ONYX_HOME"] != nil {
+            let saved = SessionState.load(paths)?.windows.last?.panes.map(\.isPinned)
+            precondition(saved == controller.panes.map(\.isPinned), "Pin changes must be saved immediately")
+        }
+        report(dir, "PASS: tab \(wasPinned ? "unpinned" : "pinned") via context menu, correct position and icon, same running terminal")
+    }
+
     func checkTabLayout(_ dir: String) {
         guard let controller = windowControllers.last, let window = controller.window, controller.panes.count == 2 else {
             preconditionFailure("Tab layout check needs two test terminals")

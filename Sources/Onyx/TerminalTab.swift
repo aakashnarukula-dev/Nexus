@@ -51,6 +51,7 @@ final class TerminalTab: NSView {
     let pane: PaneView
     private let selectButton = TabSelectButton()
     private let closeButton = HoverButton(title: "×")
+    private let pinIcon = NSImageView()
     private let dot = CALayer()
     private var title = ""
     private var selected = false
@@ -58,6 +59,7 @@ final class TerminalTab: NSView {
 
     var onSelect: ((PaneView) -> Void)?
     var onClose: ((PaneView) -> Void)?
+    var onTogglePin: ((PaneView) -> Void)?
     var onDrag: ((TerminalTab, DragPhase, NSEvent) -> Void)?
 
     init(pane: PaneView) {
@@ -79,11 +81,25 @@ final class TerminalTab: NSView {
             guard let self else { return }
             self.onDrag?(self, phase, event)
         }
+        if pane.isPinned {
+            pinIcon.image = NSImage(systemSymbolName: "pin.fill", accessibilityDescription: nil)?
+                .withSymbolConfiguration(.init(pointSize: 9, weight: .medium))
+            pinIcon.setAccessibilityElement(false)
+            addSubview(pinIcon)
+        }
         addSubview(selectButton)
 
         closeButton.target = self
         closeButton.action = #selector(closeTapped)
         addSubview(closeButton)
+
+        let tabMenu = NSMenu()
+        let item = tabMenu.addItem(withTitle: pane.isPinned ? "Unpin Tab" : "Pin Tab",
+                                   action: #selector(pinTapped), keyEquivalent: "")
+        item.target = self
+        menu = tabMenu
+        selectButton.menu = tabMenu
+        closeButton.menu = tabMenu
         update(selected: false)
     }
 
@@ -95,6 +111,7 @@ final class TerminalTab: NSView {
         super.layout()
         let h = bounds.height
         dot.frame = CGRect(x: 10, y: (h - 5) / 2, width: 5, height: 5)
+        pinIcon.frame = CGRect(x: 19, y: (h - 11) / 2, width: 11, height: 11)
         closeButton.frame = CGRect(x: bounds.width - 24, y: (h - 18) / 2, width: 18, height: 18)
         selectButton.frame = CGRect(x: 0, y: 0, width: closeButton.frame.minX, height: h)
     }
@@ -106,15 +123,16 @@ final class TerminalTab: NSView {
         title = name
         self.selected = selected
         let style = NSMutableParagraphStyle()
-        style.firstLineHeadIndent = 22
+        style.firstLineHeadIndent = pane.isPinned ? 34 : 22
         style.lineBreakMode = name.hasPrefix("/") || name.hasPrefix("~/") ? .byTruncatingMiddle : .byTruncatingTail
         selectButton.attributedTitle = NSAttributedString(string: PaneTitle.tabLabel(name), attributes: [
             .font: Theme.ui(11.5, selected ? .semibold : .medium),
             .foregroundColor: selected ? Theme.headerTextFocused : Theme.headerText,
             .paragraphStyle: style,
         ])
+        pinIcon.contentTintColor = selected ? Theme.headerTextFocused : Theme.headerText
         selectButton.toolTip = name
-        selectButton.setAccessibilityLabel(name)
+        selectButton.setAccessibilityLabel(pane.isPinned ? "\(name), pinned" : name)
         selectButton.setAccessibilityValue(selected ? 1 : 0)
         closeButton.toolTip = "Close \(name)"
         closeButton.setAccessibilityLabel("Close \(name)")
@@ -148,4 +166,5 @@ final class TerminalTab: NSView {
 
     @objc private func selectTapped() { onSelect?(pane) }
     @objc private func closeTapped() { onClose?(pane) }
+    @objc private func pinTapped() { onTogglePin?(pane) }
 }

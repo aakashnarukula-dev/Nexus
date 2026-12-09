@@ -112,7 +112,8 @@ struct AssistantSessionTests {
     @Test func mixedProvidersRoundTrip() throws {
         let state = SessionState(windows: [.init(frame: [0, 0, 800, 600], panes: [
             .init(cwd: "/tmp", claudeSession: nil, assistant: .claude),
-            .init(cwd: "/tmp", claudeSession: nil, assistant: .codex, codexSession: "01a1f325-83ee-7cf0-8f86-3035e0d4af5d"),
+            .init(cwd: "/tmp", claudeSession: nil, assistant: .codex,
+                  codexSession: "01a1f325-83ee-7cf0-8f86-3035e0d4af5d", isPinned: true),
             .init(cwd: "/tmp", claudeSession: nil, assistant: nil)
         ])])
         let data = try JSONEncoder().encode(state)
@@ -125,6 +126,7 @@ struct AssistantSessionTests {
         #expect(pane.assistant == .claude)
         #expect(pane.claudeSession == nil)
         #expect(pane.codexSession == nil)
+        #expect(!pane.isPinned)
     }
 
     @Test func oldCodexPaneWithoutConversationIDStillLoads() throws {
