@@ -101,6 +101,33 @@ struct PaneMoveTests {
         #expect(drop.columns == [2, 1])
     }
 
+    @Test func centerDropFillsTheRightColumnAndMovesTheLowerPaneLeft() {
+        let drop = GridLayout.dropping(from: 2, onto: 3, edge: .center, columns: [1, 1, 2])
+        #expect(drop.order == [0, 1, 3, 2])
+        #expect(drop.columns == [1, 2, 1])
+    }
+
+    @Test func centerDropMovesTheUpperPaneAboveTheNearestAvailablePane() {
+        let drop = GridLayout.dropping(from: 1, onto: 0, edge: .center, columns: [2, 2, 1])
+        #expect(drop.order == [1, 2, 3, 0, 4])
+        #expect(drop.columns == [1, 2, 2])
+    }
+
+    @Test func centerDropFromAnotherColumnCanMoveBothDisplacedPanes() {
+        let drop = GridLayout.dropping(from: 0, onto: 2, edge: .center, columns: [2, 2, 1])
+        #expect(drop.order == [2, 1, 0, 4, 3])
+        #expect(drop.columns == [2, 1, 2])
+    }
+
+    @Test func centerDropInAFullGridAndHeaderDropBothSwap() {
+        let full = GridLayout.dropping(from: 0, onto: 3, edge: .center, columns: [2, 2, 2])
+        #expect(full.order == [3, 1, 2, 0, 4, 5])
+        #expect(full.columns == [2, 2, 2])
+        let header = GridLayout.dropping(from: 2, onto: 3, edge: .swap, columns: [1, 1, 2])
+        #expect(header.order == [0, 1, 3, 2])
+        #expect(header.columns == [1, 1, 2])
+    }
+
     @Test func bottomDropMovesStackToRightColumn() {
         for from in 0...1 {
             let drop = GridLayout.dropping(from: from, onto: 2, edge: .below, columns: [2, 1])
@@ -119,11 +146,12 @@ struct PaneMoveTests {
     }
 
     @Test func everyDropKeepsAllPanesAndAtMostTwoRows() {
-        for columns in [[1], [1, 1], [1, 1, 1], [2], [2, 1], [1, 2], [2, 1, 1], [2, 2], [2, 2, 1], [2, 2, 2]] {
+        for columns in [[1], [1, 1], [2], [2, 1], [1, 2], [2, 2], [1, 1, 1], [2, 1, 1],
+                        [1, 2, 1], [1, 1, 2], [2, 2, 1], [2, 1, 2], [1, 2, 2], [2, 2, 2]] {
             let count = columns.reduce(0, +)
             for from in 0..<count {
                 for target in 0..<count {
-                    for edge: GridLayout.DropEdge in [.center, .above, .below] {
+                    for edge: GridLayout.DropEdge in [.center, .above, .below, .swap] {
                         let drop = GridLayout.dropping(from: from, onto: target, edge: edge, columns: columns)
                         #expect(drop.order.sorted() == Array(0..<count))
                         #expect(drop.columns.reduce(0, +) == count)

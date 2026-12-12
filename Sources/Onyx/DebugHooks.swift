@@ -56,7 +56,12 @@ enum DebugHooks {
                 let parts = step.dropFirst().split(separator: ".").compactMap { Int($0) }
                 if parts.count == 2 { app.grabPane(parts[0], over: parts[1]) }
             case "u": app.releasePane()
-            case "h": app.checkPaneDrag()
+            case "h":
+                Task { @MainActor in
+                    await app.checkPaneDrag()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: next)
+                }
+                return
             case "l": app.checkPaneLayout()
             case "B":
                 Task { @MainActor in
@@ -93,7 +98,7 @@ enum DebugHooks {
             case "W": if let k = Int(step.dropFirst()) { app.scrollUp(pane: k) }
             default: break
             }
-            let delay = step == "h" ? 12 : step == "l" ? 6 : step == "s" ? 0.2 : step == "P" ? 10 : 0.8
+            let delay = step == "l" ? 6 : step == "s" ? 0.2 : step == "P" ? 10 : 0.8
             DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: next)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0, execute: next)
@@ -632,11 +637,7 @@ extension AppDelegate {
     }
 
     /// Regression through AppKit's hit testing and event dispatch, using only disposable test panes.
-    func checkPaneDrag() {
-        Task { @MainActor in await checkPaneDragSequence() }
-    }
-
-    private func checkPaneDragSequence() async {
+    func checkPaneDrag() async {
         guard let source = windowControllers.last, let window = source.window, source.panes.count == 2 else {
             preconditionFailure("Pane drag check needs two test panes")
         }
@@ -851,6 +852,36 @@ extension AppDelegate {
                      "Swapping and splitting must preserve the target shell")
         alive()
         source.close(third)
+        await pause()
+
+        // Centering the upper-right pane on its sibling should move the lower pane
+        // beneath the middle pane and reserve the full right column for the drag.
+        source.addPane(restoring: nil, assistant: settings.assistant, at: 2)
+        source.addPane(restoring: nil, assistant: settings.assistant, at: 3)
+        source.grid.restoreColumns([1, 1, 2])
+        await pause()
+        let originalOrder = source.panes
+        let middlePane = originalOrder[1]
+        let upperRight = originalOrder[2]
+        let lowerRight = originalOrder[3]
+        let originalPIDs = originalOrder.map { $0.terminal.process.shellPid }
+        let startRight = upperRight.header.convert(CGPoint(x: 60, y: 10), to: nil)
+        let centerRight = source.grid.convert(CGPoint(x: lowerRight.frame.midX, y: lowerRight.frame.midY), to: nil)
+        send(.leftMouseDown, startRight, in: window)
+        send(.leftMouseDragged, centerRight, in: window)
+        await pause()
+        precondition(lowerRight.frame.midX == middlePane.frame.midX && lowerRight.frame.maxY < middlePane.frame.minY,
+                     "Center preview must move the lower-right pane below the middle pane")
+        send(.leftMouseUp, centerRight, in: window)
+        precondition(source.grid.columnCounts == [1, 2, 1]
+                     && source.panes == [originalOrder[0], middlePane, lowerRight, upperRight]
+                     && upperRight.frame.height == originalOrder[0].frame.height && source.focused === upperRight,
+                     "Center drop must commit the preview and give the dragged pane the full column")
+        precondition(originalOrder.map { $0.terminal.process.shellPid } == originalPIDs,
+                     "Center drop must preserve every shell")
+        report(dir, "PASS: center drop preview and release move the lower pane left and fill the right column")
+        source.close(upperRight)
+        source.close(lowerRight)
         await pause()
 
         // Overlap picks the frontmost window. Escape restores the destination's original layout.

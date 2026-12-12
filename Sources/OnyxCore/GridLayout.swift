@@ -74,36 +74,54 @@ public enum GridLayout {
         frames.firstIndex { $0.contains(point) }
     }
 
-    public enum DropEdge { case center, above, below }
+    public enum DropEdge { case center, above, below, swap }
 
     public struct PaneDrop: Equatable {
         public var order: [Int]
         public var columns: [Int]
     }
 
-    /// Center drops exchange places. Edge drops move into the target column, keeping
-    /// at most two rows per column. Indices always refer to the layout before the drag.
+    /// A center drop can take over a stacked column. Edge drops stack around the target.
+    /// Both fall back to swapping when there is no room. Indices refer to the original layout.
     public static func dropping(from: Int, onto target: Int, edge: DropEdge, columns: [Int]) -> PaneDrop {
         let count = columns.reduce(0, +)
-        var result = PaneDrop(order: Array(0..<count), columns: columns)
-        guard result.order.indices.contains(from), result.order.indices.contains(target), from != target,
-              columns.allSatisfy({ (1...2).contains($0) }) else { return result }
-        if edge != .center {
-            var groups: [[Int]] = []
-            var start = 0
-            for rows in columns {
-                groups.append(Array(start..<(start + rows)).filter { $0 != from })
-                start += rows
-            }
-            groups.removeAll { $0.isEmpty }
-            if let column = groups.firstIndex(where: { $0.contains(target) }), groups[column].count < 2,
-               let row = groups[column].firstIndex(of: target) {
-                groups[column].insert(from, at: row + (edge == .below ? 1 : 0))
-                return PaneDrop(order: groups.flatMap { $0 }, columns: groups.map(\.count))
-            }
+        var swap = PaneDrop(order: Array(0..<count), columns: columns)
+        guard swap.order.indices.contains(from), swap.order.indices.contains(target), from != target,
+              columns.allSatisfy({ (1...2).contains($0) }) else { return swap }
+        swap.order.swapAt(from, target)
+        guard edge != .swap else { return swap }
+
+        var start = 0
+        var groups = columns.map { rows in
+            defer { start += rows }
+            return Array(start..<(start + rows))
         }
-        result.order.swapAt(from, target)
-        return result
+        guard let source = groups.firstIndex(where: { $0.contains(from) }),
+              let destination = groups.firstIndex(where: { $0.contains(target) }) else { return swap }
+        let targetGroup = groups[destination]
+        groups[source].removeAll { $0 == from }
+
+        if edge == .center {
+            guard targetGroup.count == 2 else { return swap }
+            let displaced = [target] + targetGroup.filter { $0 != target && $0 != from }
+            groups[destination] = [from]
+            for pane in displaced {
+                // The closest column with space receives the displaced pane in its original row.
+                let available = groups.indices.filter { $0 != destination && groups[$0].count < 2 }
+                guard let neighbor = available.min(by: {
+                    abs($0 - destination) < abs($1 - destination)
+                }) else { return swap }
+                if pane == targetGroup.first { groups[neighbor].insert(pane, at: 0) }
+                else { groups[neighbor].append(pane) }
+            }
+        } else {
+            guard groups[destination].count < 2,
+                  let row = groups[destination].firstIndex(of: target) else { return swap }
+            groups[destination].insert(from, at: row + (edge == .below ? 1 : 0))
+        }
+
+        groups.removeAll { $0.isEmpty }
+        return PaneDrop(order: groups.flatMap { $0 }, columns: groups.map(\.count))
     }
 
     /// Moves divider `divider` (between item `divider` and `divider + 1`) by `delta` points,

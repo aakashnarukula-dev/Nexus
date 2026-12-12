@@ -343,12 +343,17 @@ final class GridView: NSView {
         if targetIsFullHeight, columns.count == 3,
            columns.indices.contains(where: { columns[$0] == 2 && columnRange($0).last == m.from }) {
             edge = .below
-        } else if p.y < lowerDropY { edge = .below }
-        else if p.y > slot.maxY - slot.height * 0.25 && p.y < slot.maxY - Theme.headerHeight { edge = .above }
+        } else if p.y >= slot.maxY - Theme.headerHeight {
+            edge = .swap
+        } else if p.y < lowerDropY {
+            edge = .below
+        } else if p.y > slot.maxY - slot.height * 0.25 {
+            edge = .above
+        }
         var plan = GridLayout.dropping(from: m.from, onto: target, edge: edge, columns: columns)
         var frames = frames(for: plan.columns)
         if frames.contains(where: { $0.height < Theme.minPane.height }) {
-            plan = GridLayout.dropping(from: m.from, onto: target, edge: .center, columns: columns)
+            plan = GridLayout.dropping(from: m.from, onto: target, edge: .swap, columns: columns)
             frames = self.frames(for: plan.columns)
         }
         guard plan != m.plan || returning else { move = m; return }

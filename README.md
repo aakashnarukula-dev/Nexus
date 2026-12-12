@@ -43,8 +43,9 @@ empty lower slot. Drag the gaps to resize. Closing either pane in a stacked colu
 expands its sibling to the full height while other columns keep their sizes.
 Drag a terminal by its header onto the lower half of a full-height pane to stack it below.
 With two terminals this creates one stacked column. With three side-by-side terminals it
-leaves one stacked column and one full-height pane. Drop on a header or the center to
-exchange places, or near the top of the content to stack above (up to two panes per column).
+leaves one stacked column and one full-height pane. Drop in the center of a stacked pane
+to fill its column and move the displaced panes into nearby columns with room. Drop on a
+header to exchange places, or near the top of the content to stack above.
 Neighbors preview their new places while you drag. Move outside the grid to detach, or drag into another Onyx
 window with room to attach. An orange insertion preview shows where it will land, and the
 floating pane animates into that slot on release. A single-terminal window can reattach too;
