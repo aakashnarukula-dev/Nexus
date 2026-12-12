@@ -15,6 +15,7 @@ import SwiftTerm
     static let headerTextFocused = hex(0xe6e6e6)
     static let muted = hex(0x6b6b6b)
     static let accent = hex(0xe8915f)
+    static let focusBorderWidth: CGFloat = 1.5
     static let danger = hex(0xa04040)
     static let headerHeight: CGFloat = 24
     static let topBarHeight: CGFloat = 30

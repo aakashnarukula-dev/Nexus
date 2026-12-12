@@ -131,11 +131,15 @@ final class WindowController: NSWindowController, NSWindowDelegate, PaneViewDele
                                                name: NSView.frameDidChangeNotification, object: content)
         content.postsFrameChangedNotifications = true
         layoutAll()
-        // Keep pane headers in step with the shell's folder / the running program, like Terminal.
+        // Refresh titles and pick up activity changes that arrive without a terminal report.
         let timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.panes.forEach { $0.refreshTitle() }
-                self?.updateTabTitles()
+                guard let self else { return }
+                for pane in self.panes {
+                    pane.refreshTitle()
+                    if !self.showsTabs { self.paneActivityChanged(pane) }
+                }
+                self.updateTabTitles()
             }
         }
         timer.tolerance = 0.1
@@ -207,6 +211,7 @@ final class WindowController: NSWindowController, NSWindowDelegate, PaneViewDele
         countLabel.isHidden = visible
         updateLayoutButton()
         if visible {
+            for pane in panes { pane.header.updateActivity(isWorking: false) }
             let ordered = panes.filter(\.isPinned) + panes.filter { !$0.isPinned }
             if ordered != panes {
                 panes = ordered
@@ -215,6 +220,7 @@ final class WindowController: NSWindowController, NSWindowDelegate, PaneViewDele
         }
         rebuildTabs()
         activate(pane)
+        if !visible { panes.forEach(paneActivityChanged) }
     }
 
     private func rebuildTabs() {
@@ -541,7 +547,11 @@ final class WindowController: NSWindowController, NSWindowDelegate, PaneViewDele
     func paneProcessEnded(_ pane: PaneView) { close(pane) }
 
     func paneActivityChanged(_ pane: PaneView) {
-        tabs.first(where: { $0.pane === pane })?.updateActivity()
+        if showsTabs {
+            tabs.first(where: { $0.pane === pane })?.updateActivity()
+        } else {
+            pane.header.updateActivity(isWorking: pane.isWorking)
+        }
     }
 
     /// Close requested by the user: ask first if Claude (or anything) is still running there.

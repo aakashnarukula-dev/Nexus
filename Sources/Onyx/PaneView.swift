@@ -309,7 +309,13 @@ final class PaneView: NSView, @preconcurrency LocalProcessTerminalViewDelegate {
 
     private func updateFocusLook() {
         layer?.borderColor = (markedForClosing ? Theme.danger : isFocused ? Theme.accent : Theme.borderIdle).cgColor
-        layer?.borderWidth = markedForClosing ? 2 : showsHeader ? (isFocused ? 1.5 : 1) : 0
+        if markedForClosing {
+            layer?.borderWidth = 2
+        } else if isFocused {
+            layer?.borderWidth = Theme.focusBorderWidth
+        } else {
+            layer?.borderWidth = showsHeader ? 1 : 0
+        }
         header.focused = isFocused
     }
 
@@ -426,7 +432,7 @@ func childPids(of pid: pid_t) -> [pid_t] {
 final class PaneHeader: NSView {
     private let titleLabel = NSTextField(labelWithString: "")
     private let closeButton = HoverButton(title: "×")
-    private let dot = NSView()
+    private let dot = ActivityDot(diameter: 6)
     var onClose: (() -> Void)?
     var onClick: (() -> Void)?
 
@@ -438,8 +444,12 @@ final class PaneHeader: NSView {
     var focused = false {
         didSet {
             titleLabel.textColor = focused ? Theme.headerTextFocused : Theme.headerText
-            dot.layer?.backgroundColor = (focused ? Theme.accent : Theme.dotIdle).cgColor
+            dot.idleColor = focused ? Theme.accent : Theme.dotIdle
         }
+    }
+
+    func updateActivity(isWorking: Bool) {
+        dot.update(isWorking: isWorking)
     }
 
     override init(frame: NSRect) {
@@ -451,9 +461,6 @@ final class PaneHeader: NSView {
         addSubview(titleLabel)
         titleLabel.font = Theme.ui(11.5, .semibold)
         titleLabel.textColor = Theme.headerText
-        dot.wantsLayer = true
-        dot.layer?.cornerRadius = 3
-        dot.layer?.backgroundColor = Theme.dotIdle.cgColor
         addSubview(dot)
         closeButton.target = self
         closeButton.action = #selector(closeTapped)

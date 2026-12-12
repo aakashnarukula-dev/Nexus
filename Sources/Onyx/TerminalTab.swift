@@ -53,10 +53,9 @@ final class TerminalTab: NSView {
     private let selectButton = TabSelectButton()
     private let closeButton = HoverButton(title: "×")
     private let pinIcon = NSImageView()
-    private let dot = CALayer()
+    private let dot = ActivityDot(diameter: 5)
     private var title = ""
     private var selected = false
-    private var working = false
 
     var onSelect: ((PaneView) -> Void)?
     var onClose: ((PaneView) -> Void)?
@@ -69,9 +68,8 @@ final class TerminalTab: NSView {
         wantsLayer = true
         layer?.cornerRadius = 8
         layer?.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
-        layer?.addSublayer(dot)
-        dot.cornerRadius = 2.5
-        dot.backgroundColor = Theme.dotIdle.cgColor
+        layer?.borderColor = Theme.accent.cgColor
+        addSubview(dot)
 
         selectButton.isBordered = false
         selectButton.alignment = .left
@@ -164,31 +162,11 @@ final class TerminalTab: NSView {
         closeButton.toolTip = "Close \(name)"
         closeButton.setAccessibilityLabel("Close \(name)")
         layer?.backgroundColor = (selected ? Theme.tabSelected : Theme.divider).cgColor
+        layer?.borderWidth = selected ? Theme.focusBorderWidth : 0
     }
 
     func updateActivity() {
-        let isWorking = pane.isWorking
-        if working != isWorking {
-            working = isWorking
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            dot.backgroundColor = (isWorking ? Theme.dotWorking : Theme.dotIdle).cgColor
-            CATransaction.commit()
-        }
-
-        let animationKey = "activity"
-        if !isWorking || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            dot.removeAnimation(forKey: animationKey)
-        } else if dot.animation(forKey: animationKey) == nil {
-            let blink = CABasicAnimation(keyPath: "opacity")
-            blink.fromValue = 1
-            blink.toValue = 0.25
-            blink.duration = 0.55
-            blink.autoreverses = true
-            blink.repeatCount = .infinity
-            blink.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-            dot.add(blink, forKey: animationKey)
-        }
+        dot.update(isWorking: pane.isWorking)
     }
 
     @objc private func selectTapped() { onSelect?(pane) }
