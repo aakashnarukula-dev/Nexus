@@ -24,7 +24,8 @@ enum MainMenu {
             choice.tag = index
             assistants.addItem(choice)
         }
-        shell.addItem(item("New Shell Terminal", #selector(AppDelegate.newShellPane(_:)), "N", [.command, .shift]))
+        shell.addItem(item("New Codex Resume Terminal", #selector(AppDelegate.newCodexResumePane(_:)), "N", [.command, .shift]))
+        shell.addItem(item("New Shell Terminal", #selector(AppDelegate.newShellPane(_:)), ""))
         shell.addItem(.separator())
         shell.addItem(item("Close Terminal", #selector(AppDelegate.closePane(_:)), "w"))
 

@@ -51,20 +51,26 @@ public enum PaneEnv {
         public let args: [String]
         public let execName: String
         public let env: [String: String]
+        public let initialInput: String?
     }
 
-    /// zsh starts exactly as in Terminal.app (login + interactive, startup files read once) and runs
-    /// `firstCommand` from its prompt, so job control (Ctrl-Z / fg) works. Other shells run the
-    /// command through `-c` and then become an interactive shell.
-    public static func launch(shell: String, firstCommand: String, zdotdir: String, userZdotdir: String?) -> Launch {
+    /// zsh runs or prefills `firstCommand` at its first prompt after normal login startup.
+    /// Other shells run submitted commands through `-c` and receive prefills as terminal input
+    /// without a newline.
+    public static func launch(shell: String, firstCommand: String, zdotdir: String, userZdotdir: String?,
+                              submitFirstCommand: Bool = true) -> Launch {
         let name = (shell as NSString).lastPathComponent
         guard !firstCommand.isEmpty else {
-            return Launch(args: [], execName: "-" + name, env: [:])
+            return Launch(args: [], execName: "-" + name, env: [:], initialInput: nil)
         }
-        if name == "zsh" {
+        if name == "zsh", !zdotdir.isEmpty || submitFirstCommand {
             var env = ["ZDOTDIR": zdotdir, "ONYX_FIRST_COMMAND": firstCommand]
             if let userZdotdir { env["ONYX_USER_ZDOTDIR"] = userZdotdir }
-            return Launch(args: [], execName: "-" + name, env: env)
+            if !submitFirstCommand { env["ONYX_PREFILL_ONLY"] = "1" }
+            return Launch(args: [], execName: "-" + name, env: env, initialInput: nil)
+        }
+        if !submitFirstCommand {
+            return Launch(args: [], execName: "-" + name, env: [:], initialInput: firstCommand)
         }
         let quoted = "'" + shell.replacingOccurrences(of: "'", with: "'\\''") + "'"
         let executable = firstCommand.split(separator: " ").first.map(String.init) ?? ""
@@ -72,7 +78,7 @@ public enum PaneEnv {
             ? "if command -v \(executable) >/dev/null 2>&1; then \(firstCommand); "
               + "else printf '\\033[2m\(executable) not found — plain shell\\033[0m\\n'; fi"
             : firstCommand
-        return Launch(args: ["-l", "-i", "-c", "\(guarded); exec \(quoted) -l -i"], execName: "-" + name, env: [:])
+        return Launch(args: ["-l", "-i", "-c", "\(guarded); exec \(quoted) -l -i"], execName: "-" + name, env: [:], initialInput: nil)
     }
 
     /// The user's login shell from the account database, else zsh.
@@ -91,14 +97,15 @@ public enum PaneEnv {
 /// first command at the first prompt (as if the user typed it).
 public enum ZshIntegration {
     public static let zshenv = #"""
-    # Onyx: give zsh back the user's own startup files, then run one command at the first prompt.
+    # Onyx: give zsh back the user's own startup files, then put one command at the first prompt.
     if [[ -n "${ONYX_USER_ZDOTDIR-}" ]]; then ZDOTDIR="$ONYX_USER_ZDOTDIR"; else unset ZDOTDIR; fi
     unset ONYX_USER_ZDOTDIR
     [[ -r "${ZDOTDIR:-$HOME}/.zshenv" ]] && source "${ZDOTDIR:-$HOME}/.zshenv"
 
     if [[ -o interactive && -n "${ONYX_FIRST_COMMAND-}" ]]; then
       typeset -g _onyx_first="$ONYX_FIRST_COMMAND"
-      unset ONYX_FIRST_COMMAND
+      typeset -g _onyx_prefill="${ONYX_PREFILL_ONLY-}"
+      unset ONYX_FIRST_COMMAND ONYX_PREFILL_ONLY
       # Set up after the user's .zshrc (first precmd), so their own line-init widgets stay intact.
       _onyx_arm() {
         precmd_functions=(${precmd_functions:#_onyx_arm})
@@ -108,7 +115,10 @@ public enum ZshIntegration {
       }
       _onyx_type_first() {
         add-zle-hook-widget -d zle-line-init _onyx_type_first
-        if [[ "$_onyx_first" == claude* ]] && (( ! $+commands[claude] )); then
+        if [[ -n "$_onyx_prefill" ]]; then
+          BUFFER="$_onyx_first"
+          CURSOR=$#BUFFER
+        elif [[ "$_onyx_first" == claude* ]] && (( ! $+commands[claude] )); then
           zle -M 'claude not found — plain shell'
         elif [[ "$_onyx_first" == codex || "$_onyx_first" == codex\ * ]] && (( ! $+commands[codex] )); then
           zle -M 'codex not found — install Codex CLI, then run codex'
@@ -116,7 +126,7 @@ public enum ZshIntegration {
           BUFFER="$_onyx_first"
           zle accept-line
         fi
-        unset _onyx_first
+        unset _onyx_first _onyx_prefill
       }
       precmd_functions+=(_onyx_arm)
     fi

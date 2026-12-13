@@ -57,6 +57,24 @@ struct PaneEnvTests {
             #expect(launch.args.isEmpty)
             #expect(launch.execName == "-" + URL(fileURLWithPath: shell).lastPathComponent)
             #expect(launch.env.isEmpty)
+            #expect(launch.initialInput == nil)
+        }
+    }
+
+    @Test func prefillingKeepsTheCommandEditableInALoginShell() {
+        let zsh = PaneEnv.launch(shell: "/bin/zsh", firstCommand: "codex resume", zdotdir: "/z",
+                                userZdotdir: nil, submitFirstCommand: false)
+        #expect(zsh.args.isEmpty)
+        #expect(zsh.env["ONYX_FIRST_COMMAND"] == "codex resume")
+        #expect(zsh.env["ONYX_PREFILL_ONLY"] == "1")
+        #expect(zsh.initialInput == nil)
+
+        for (shell, zdotdir) in [("/bin/bash", "/z"), ("/bin/zsh", "")] {
+            let launch = PaneEnv.launch(shell: shell, firstCommand: "codex resume", zdotdir: zdotdir,
+                                        userZdotdir: nil, submitFirstCommand: false)
+            #expect(launch.args.isEmpty)
+            #expect(launch.env.isEmpty)
+            #expect(launch.initialInput == "codex resume")
         }
     }
 

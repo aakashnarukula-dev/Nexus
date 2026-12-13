@@ -171,12 +171,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
         addPane(assistant: assistant)
     }
 
-    private func addPane(assistant: Assistant?) {
+    private func addPane(assistant: Assistant?, prefill: String? = nil) {
         let t0 = ProcessInfo.processInfo.systemUptime
         if let c = current, c.canAddPane {
-            c.addPane(assistant: assistant)
+            c.addPane(assistant: assistant, prefill: prefill)
         } else {
-            openWindow(assistant: assistant)
+            openWindow(assistant: assistant, prefill: prefill)
         }
         log(String(format: "new pane %.1f ms", (ProcessInfo.processInfo.systemUptime - t0) * 1000))
     }
@@ -190,7 +190,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
         addPane(assistant: nil)
     }
 
-    private func openWindow(assistant: Assistant?) {
+    @objc func newCodexResumePane(_ sender: Any?) {
+        addPane(assistant: nil, prefill: "codex resume")
+    }
+
+    private func openWindow(assistant: Assistant?, prefill: String? = nil) {
         let showsTabs = current?.showsTabs == true
         let frame: NSRect
         if let last = current?.window?.frame {
@@ -201,7 +205,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
         let c = WindowController(owner: self, frame: frame)
         controllers.append(c)
         c.showWindow(nil)
-        c.addPane(assistant: assistant)
+        c.addPane(assistant: assistant, prefill: prefill)
         if showsTabs { c.setTabsVisible(true) }
     }
 
@@ -274,7 +278,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
         }
     }
 
-    func makePane(for controller: WindowController, restoring: SessionState.Pane?, assistant: Assistant?) -> PaneView {
+    func makePane(for controller: WindowController, restoring: SessionState.Pane?, assistant: Assistant?, prefill: String?) -> PaneView {
         var cwd = FileManager.default.fileExists(atPath: developerDir) ? developerDir : NSHomeDirectory()
         // nil explicitly means a plain shell, including when restoring a saved pane.
         let selected: Assistant? = restoring != nil ? restoring?.assistant : assistant
@@ -300,10 +304,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
         pane.resuming = resuming
         pane.isPinned = restoring?.isPinned ?? false
         let base = ProcessInfo.processInfo.environment
-        let launch = PaneEnv.launch(shell: shell, firstCommand: DebugHooks.paneCommand ?? command,
-                                    zdotdir: zshDir, userZdotdir: base["ZDOTDIR"])
+        let launch = PaneEnv.launch(shell: shell, firstCommand: prefill ?? DebugHooks.paneCommand ?? command,
+                                    zdotdir: zshDir, userZdotdir: base["ZDOTDIR"], submitFirstCommand: prefill == nil)
         pane.start(shell: shell, args: launch.args, execName: launch.execName,
                    env: PaneEnv.build(base: base, assistant: selected).merging(launch.env) { _, new in new })
+        if let input = launch.initialInput { pane.terminal.send(txt: input) }
         return pane
     }
 
