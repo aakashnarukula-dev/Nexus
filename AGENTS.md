@@ -1,3 +1,5 @@
 # Onyx
 
-Onyx is a macOS terminal for working with Claude Code sessions. Follow [Install and Build](README.md) for the released app or a Swift source build. Install Apple Command Line Tools and Claude Code for local development. Run `swift test` from the package root, then open the built app and verify that a disposable terminal session starts. Close active sessions before replacing an installed app.
+Onyx is a native macOS terminal for Claude Code and Codex sessions. Use macOS 14 or later with Apple's Command Line Tools or Xcode. Follow [Install](README.md#install) for the CLI you plan to use, including its normal sign-in. From the root run `scripts/test.sh` to verify changes. Quit Onyx before `scripts/bundle.sh` installs the signed app into `/Applications/Onyx.app`.
+
+Verify that the selected CLI launches in one pane and that a second pane can change directories independently. Keep user transcripts and settings in the existing local application-support directory.
