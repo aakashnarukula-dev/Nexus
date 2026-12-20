@@ -2,11 +2,11 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleIdentifier</key><string>com.onyx.terminal</string>
-    <key>CFBundleName</key><string>Onyx</string>
-    <key>CFBundleDisplayName</key><string>Onyx</string>
-    <key>CFBundleExecutable</key><string>Onyx</string>
-    <key>CFBundleIconFile</key><string>Onyx</string>
+    <key>CFBundleIdentifier</key><string>com.nexus.terminal</string>
+    <key>CFBundleName</key><string>Nexus</string>
+    <key>CFBundleDisplayName</key><string>Nexus</string>
+    <key>CFBundleExecutable</key><string>Nexus</string>
+    <key>CFBundleIconFile</key><string>Nexus</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>1.0</string>
     <key>CFBundleVersion</key><string>1</string>
@@ -14,13 +14,13 @@
     <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSPrincipalClass</key><string>NSApplication</string>
-    <key>NSAppleEventsUsageDescription</key><string>Programs you run in Onyx terminals want to control other apps.</string>
-    <key>NSDesktopFolderUsageDescription</key><string>Programs you run in Onyx terminals want to access your Desktop folder.</string>
-    <key>NSDocumentsFolderUsageDescription</key><string>Programs you run in Onyx terminals want to access your Documents folder.</string>
-    <key>NSDownloadsFolderUsageDescription</key><string>Programs you run in Onyx terminals want to access your Downloads folder.</string>
-    <key>NSRemovableVolumesUsageDescription</key><string>Programs you run in Onyx terminals want to access removable volumes.</string>
-    <key>NSNetworkVolumesUsageDescription</key><string>Programs you run in Onyx terminals want to access network volumes.</string>
-    <key>NSMicrophoneUsageDescription</key><string>Programs you run in Onyx terminals (like Claude's voice input) want to use the microphone.</string>
-    <key>NSCameraUsageDescription</key><string>Programs you run in Onyx terminals want to use the camera.</string>
+    <key>NSAppleEventsUsageDescription</key><string>Programs you run in Nexus terminals want to control other apps.</string>
+    <key>NSDesktopFolderUsageDescription</key><string>Programs you run in Nexus terminals want to access your Desktop folder.</string>
+    <key>NSDocumentsFolderUsageDescription</key><string>Programs you run in Nexus terminals want to access your Documents folder.</string>
+    <key>NSDownloadsFolderUsageDescription</key><string>Programs you run in Nexus terminals want to access your Downloads folder.</string>
+    <key>NSRemovableVolumesUsageDescription</key><string>Programs you run in Nexus terminals want to access removable volumes.</string>
+    <key>NSNetworkVolumesUsageDescription</key><string>Programs you run in Nexus terminals want to access network volumes.</string>
+    <key>NSMicrophoneUsageDescription</key><string>Programs you run in Nexus terminals (like Claude's voice input) want to use the microphone.</string>
+    <key>NSCameraUsageDescription</key><string>Programs you run in Nexus terminals want to use the camera.</string>
 </dict>
 </plist>

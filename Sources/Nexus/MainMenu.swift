@@ -1,17 +1,17 @@
 import AppKit
-import OnyxCore
+import NexusCore
 
 enum MainMenu {
     static func build() -> NSMenu {
         let main = NSMenu()
 
-        let app = submenu(main, "Onyx")
-        app.addItem(withTitle: "About Onyx", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        let app = submenu(main, "Nexus")
+        app.addItem(withTitle: "About Nexus", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
         app.addItem(.separator())
-        app.addItem(withTitle: "Hide Onyx", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        app.addItem(withTitle: "Hide Nexus", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         app.addItem(item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]))
         app.addItem(.separator())
-        app.addItem(withTitle: "Quit Onyx", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        app.addItem(withTitle: "Quit Nexus", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 
         let shell = submenu(main, "Shell")
         shell.addItem(item("New Terminal", #selector(AppDelegate.newPane(_:)), "n"))

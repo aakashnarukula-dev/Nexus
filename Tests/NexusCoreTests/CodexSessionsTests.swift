@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import OnyxCore
+@testable import NexusCore
 
 struct CodexSessionsTests {
     let first = "01a1f325-83ee-7cf0-8f86-3035e0d4af5d"

@@ -1,5 +1,5 @@
 import AppKit
-import OnyxCore
+import NexusCore
 
 /// Tiles panes per `GridLayout`, lets the gaps between them be dragged, and lets a pane be moved by its header.
 final class GridView: NSView {

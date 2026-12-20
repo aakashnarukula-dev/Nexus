@@ -2,23 +2,23 @@
 import PackageDescription
 
 let package = Package(
-    name: "Onyx",
+    name: "Nexus",
     platforms: [.macOS(.v14)],
     products: [
-        .executable(name: "Onyx", targets: ["Onyx"]),
+        .executable(name: "Nexus", targets: ["Nexus"]),
     ],
     dependencies: [
         .package(path: "Vendor/SwiftTerm"),
     ],
     targets: [
-        .target(name: "OnyxCore"),
+        .target(name: "NexusCore"),
         .executableTarget(
-            name: "Onyx",
-            dependencies: ["OnyxCore", .product(name: "SwiftTerm", package: "SwiftTerm")]
+            name: "Nexus",
+            dependencies: ["NexusCore", .product(name: "SwiftTerm", package: "SwiftTerm")]
         ),
         .testTarget(
-            name: "OnyxCoreTests",
-            dependencies: ["OnyxCore", .product(name: "SwiftTerm", package: "SwiftTerm")]
+            name: "NexusCoreTests",
+            dependencies: ["NexusCore", .product(name: "SwiftTerm", package: "SwiftTerm")]
         ),
     ]
 )

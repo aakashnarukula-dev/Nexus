@@ -1,7 +1,7 @@
 import Foundation
 
 /// What was open (`session.json`): each window's frame and, per terminal, its folder and the
-/// assistant conversation running there. Kept current while Onyx runs, so a force quit or crash
+/// assistant conversation running there. Kept current while Nexus runs, so a force quit or crash
 /// leaves it behind for the next launch to reopen.
 public struct SessionState: Codable, Equatable, Sendable {
     public struct Pane: Codable, Equatable, Sendable {
@@ -66,14 +66,14 @@ public struct SessionState: Codable, Equatable, Sendable {
         windows.flatMap(\.panes).compactMap(\.claudeSession).filter(canResume)
     }
 
-    public static func load(_ paths: OnyxPaths) -> SessionState? {
+    public static func load(_ paths: NexusPaths) -> SessionState? {
         guard let data = try? Data(contentsOf: paths.session) else { return nil }
         return try? JSONDecoder().decode(SessionState.self, from: data)
     }
 
     /// Writes the file if it differs from what is there. True if it wrote.
     @discardableResult
-    public func save(_ paths: OnyxPaths) throws -> Bool {
+    public func save(_ paths: NexusPaths) throws -> Bool {
         let enc = JSONEncoder()
         enc.outputFormatting = [.prettyPrinted, .sortedKeys]
         let data = try enc.encode(self)

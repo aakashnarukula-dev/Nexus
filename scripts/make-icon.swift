@@ -1,4 +1,4 @@
-// Draws Onyx's icon (black squircle, 3-pane grid outline) as a 1024 px PNG: swift scripts/make-icon.swift out.png
+// Draws Nexus's icon (black squircle, 3-pane grid outline) as a 1024 px PNG: swift scripts/make-icon.swift out.png
 import AppKit
 
 let size: CGFloat = 1024

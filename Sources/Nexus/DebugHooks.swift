@@ -1,19 +1,19 @@
 import AppKit
-import OnyxCore
+import NexusCore
 
 /// Test hooks, inert unless their env vars are set:
-/// - `ONYX_PANE_COMMAND`: run this instead of Claude in every pane.
-/// - `ONYX_SNAPSHOT=<dir>` + `ONYX_SCRIPT="n n n w2 s"`: after launch run the steps
-///   (`n` new pane, `N` press ⌘⇧N, `p`/`P` wait 0.8 s/10 s, `t<i>` type $ONYX_TYPE_<i> into pane i, `w<i>` close pane i of the last window, `s` snapshot every window to
+/// - `NEXUS_PANE_COMMAND`: run this instead of Claude in every pane.
+/// - `NEXUS_SNAPSHOT=<dir>` + `NEXUS_SCRIPT="n n n w2 s"`: after launch run the steps
+///   (`n` new pane, `N` press ⌘⇧N, `p`/`P` wait 0.8 s/10 s, `t<i>` type $NEXUS_TYPE_<i> into pane i, `w<i>` close pane i of the last window, `s` snapshot every window to
 ///   `<dir>/<step>-<window>.png`), then quit.
 @MainActor
 enum DebugHooks {
     static let env = ProcessInfo.processInfo.environment
-    static var paneCommand: String? { env["ONYX_PANE_COMMAND"] }
+    static var paneCommand: String? { env["NEXUS_PANE_COMMAND"] }
     static var mark: (Double, TimeInterval)?
 
     static func runScriptIfAny(_ app: AppDelegate) {
-        guard let dir = env["ONYX_SNAPSHOT"], let script = env["ONYX_SCRIPT"] else { return }
+        guard let dir = env["NEXUS_SNAPSHOT"], let script = env["NEXUS_SCRIPT"] else { return }
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         let steps = script.split(separator: " ").map(String.init)
         var i = 0
@@ -39,10 +39,10 @@ enum DebugHooks {
             case "w": if let k = Int(step.dropFirst()) { app.closePane(at: k) }
             case "s": app.snapshot(to: dir, step: i)
             case "e": app.checkCodexSessions(dir)
-            case "t": if let k = Int(step.dropFirst()), let text = env["ONYX_TYPE_\(k)"] { app.type(text, intoPane: k) }
-            case "k":  // k<pane>.<text id>: type $ONYX_TYPE_<text id> into <pane> as key events
+            case "t": if let k = Int(step.dropFirst()), let text = env["NEXUS_TYPE_\(k)"] { app.type(text, intoPane: k) }
+            case "k":  // k<pane>.<text id>: type $NEXUS_TYPE_<text id> into <pane> as key events
                 let parts = step.dropFirst().split(separator: ".")
-                if parts.count == 2, let k = Int(parts[0]), let text = env["ONYX_TYPE_\(parts[1])"] { app.keyType(text, intoPane: k) }
+                if parts.count == 2, let k = Int(parts[0]), let text = env["NEXUS_TYPE_\(parts[1])"] { app.keyType(text, intoPane: k) }
             case "c": if let k = Int(step.dropFirst()) { app.keyControl("c", intoPane: k) }
             case "z": if let k = Int(step.dropFirst()) { app.keyControl("z", intoPane: k) }
             case "K": app.clearPane(nil)
@@ -71,7 +71,7 @@ enum DebugHooks {
                 return
             case "T": app.checkTabTearOff(dir)
             case "i": if let k = Int(step.dropFirst()) { app.checkTabPin(at: k, dir: dir) }
-            case "F":  // switch to Finder, so Onyx is in the background
+            case "F":  // switch to Finder, so Nexus is in the background
                 NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == "com.apple.finder" }?.activate()
             case "C":  // C<pane>: one click in the middle of pane <pane>'s terminal, through the window
                 if let k = Int(step.dropFirst()) { app.click(pane: k) }
@@ -83,15 +83,15 @@ enum DebugHooks {
                 app.releasePane()
                 app.grabPane(1, over: 0)
             case "X": kill(getpid(), SIGKILL)  // force quit
-            case "D":  // D<pane>: drop the files in $ONYX_DROP (":"-separated) on pane <pane>
+            case "D":  // D<pane>: drop the files in $NEXUS_DROP (":"-separated) on pane <pane>
                 if let k = Int(step.dropFirst()), let c = app.windowControllers.last, c.panes.indices.contains(k) {
-                    // Through a pasteboard, as a real drag delivers files (or text, via $ONYX_DROP_TEXT).
-                    let pb = NSPasteboard(name: NSPasteboard.Name("onyx-test-drop"))
+                    // Through a pasteboard, as a real drag delivers files (or text, via $NEXUS_DROP_TEXT).
+                    let pb = NSPasteboard(name: NSPasteboard.Name("nexus-test-drop"))
                     pb.clearContents()
-                    if let text = env["ONYX_DROP_TEXT"] {
+                    if let text = env["NEXUS_DROP_TEXT"] {
                         pb.setString(text, forType: .string)
                     } else {
-                        pb.writeObjects((env["ONYX_DROP"] ?? "").split(separator: ":").map { NSURL(fileURLWithPath: String($0)) })
+                        pb.writeObjects((env["NEXUS_DROP"] ?? "").split(separator: ":").map { NSURL(fileURLWithPath: String($0)) })
                     }
                     if let text = c.panes[k].droppedText(pb) { c.panes[k].insertDropped(text) }
                 }
@@ -134,7 +134,7 @@ extension AppDelegate {
             return icon.image != nil && !icon.isHidden
         }
         precondition(hasIcon == pane.isPinned, "The tab icon must reflect the pin")
-        if DebugHooks.env["ONYX_HOME"] != nil {
+        if DebugHooks.env["NEXUS_HOME"] != nil {
             let saved = SessionState.load(paths)?.windows.last?.panes.map(\.isPinned)
             precondition(saved == controller.panes.map(\.isPinned), "Pin changes must be saved immediately")
         }
@@ -353,7 +353,7 @@ extension AppDelegate {
         precondition(source.panes == [panes[1], panes[0]] && source.focused === panes[0])
         precondition(panes.allSatisfy { $0.terminal.process.running } && panes.map { $0.terminal.process.shellPid } == pids)
         precondition(!previewIsVisible())
-        if DebugHooks.env["ONYX_HOME"] != nil {
+        if DebugHooks.env["NEXUS_HOME"] != nil {
             let saved = SessionState.load(paths)?.windows
             precondition(saved?.map { $0.panes.count } == [2, 1] && saved?.map(\.selectedTab) == [1, 0])
         }
@@ -366,7 +366,7 @@ extension AppDelegate {
             guard let controller = windowControllers.last, controller.panes.count == 1 else {
                 preconditionFailure("Layout check needs one test pane")
             }
-            let dir = DebugHooks.env["ONYX_SNAPSHOT"] ?? ""
+            let dir = DebugHooks.env["NEXUS_SNAPSHOT"] ?? ""
             var created = controller.panes
             for count in 2...7 {
                 let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.command],
@@ -455,15 +455,15 @@ extension AppDelegate {
 
     /// Real-CLI regression: validate identities observed over the PTY, not just restored state.
     func checkCodexSessions(_ dir: String) {
-        guard let expected = DebugHooks.env["ONYX_EXPECT_CODEX_IDS"]?.split(separator: ",").map(String.init) else {
-            preconditionFailure("Codex check needs ONYX_EXPECT_CODEX_IDS")
+        guard let expected = DebugHooks.env["NEXUS_EXPECT_CODEX_IDS"]?.split(separator: ",").map(String.init) else {
+            preconditionFailure("Codex check needs NEXUS_EXPECT_CODEX_IDS")
         }
         let panes = windowControllers.flatMap(\.panes)
         precondition(panes.map(\.codexSession) == expected.map(Optional.init),
                      "Every pane must observe its own Codex conversation ID")
         precondition(panes.allSatisfy { CodexSessions.parseTerminalTitle($0.headerTitle) == nil },
                      "Conversation IDs must not become pane labels")
-        if let names = DebugHooks.env["ONYX_EXPECT_CODEX_TITLES"]?.split(separator: ",").map(String.init) {
+        if let names = DebugHooks.env["NEXUS_EXPECT_CODEX_TITLES"]?.split(separator: ",").map(String.init) {
             precondition(panes.map(\.headerTitle) == names, "Each pane must show its own Codex task title")
         }
         precondition(panes.allSatisfy { !$0.visibleText().contains { $0.contains("Resume a previous session") } },
@@ -515,14 +515,14 @@ extension AppDelegate {
         }
     }
 
-    /// Puts $ONYX_PASTE on the pasteboard and pastes it into pane `index` via the Edit menu path.
+    /// Puts $NEXUS_PASTE on the pasteboard and pastes it into pane `index` via the Edit menu path.
     func pasteInto(pane index: Int) {
         guard let c = windowControllers.last, c.panes.indices.contains(index) else { return }
         let saved = NSPasteboard.general.string(forType: .string)
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(DebugHooks.env["ONYX_PASTE"] ?? "", forType: .string)
+        NSPasteboard.general.setString(DebugHooks.env["NEXUS_PASTE"] ?? "", forType: .string)
         c.panes[index].focus()
-        // Straight to the focused terminal: during scripted runs Onyx is not the active app, so
+        // Straight to the focused terminal: during scripted runs Nexus is not the active app, so
         // there is no key window for NSApp.sendAction to route through.
         _ = c.window?.firstResponder?.tryToPerform(#selector(NSText.paste(_:)), with: nil)
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
@@ -619,7 +619,7 @@ extension AppDelegate {
         guard let c = windowControllers.last, let w = c.window, c.panes.indices.contains(index) else { return }
         let t = c.panes[index].terminal
         let p = t.convert(CGPoint(x: t.bounds.midX, y: t.bounds.midY), to: nil)
-        report(DebugHooks.env["ONYX_SNAPSHOT"] ?? "", "click: window key=\(w.isKeyWindow) app active=\(NSApp.isActive)")
+        report(DebugHooks.env["NEXUS_SNAPSHOT"] ?? "", "click: window key=\(w.isKeyWindow) app active=\(NSApp.isActive)")
         w.sendEvent(mouseEvent(.leftMouseDown, p, w))
         w.sendEvent(mouseEvent(.leftMouseUp, p, w))
     }
@@ -644,7 +644,7 @@ extension AppDelegate {
         let pane = source.panes[0]
         let other = source.panes[1]
         let pid = pane.terminal.process.shellPid
-        let dir = DebugHooks.env["ONYX_SNAPSHOT"] ?? ""
+        let dir = DebugHooks.env["NEXUS_SNAPSHOT"] ?? ""
         let header = pane.header
         func headerPoint() -> CGPoint { header.convert(CGPoint(x: 60, y: 10), to: nil) }
         func send(_ type: NSEvent.EventType, _ point: CGPoint, in window: NSWindow) {
@@ -965,7 +965,7 @@ extension AppDelegate {
             report(dir, "snapshot step \(step) window \(w): \(c.panes.count) panes \(summary)")
             for (i, p) in c.panes.enumerated() {
                 let t = p.getTerminalSize()
-                report(dir, "  pane \(i) closeAs=[Close \(c.closeName(for: p))?] cursor=\(p.terminal.getTerminal().options.cursorStyle) focused=\(c.focused === p) scrollbar=\(p.terminal.subviews.contains { $0 is NSScroller && !$0.isHidden }) width=\(Int(p.terminal.frame.width)) used=\(Int(p.terminal.getOptimalFrameSize().width)) top=[\(p.topLine())] title=[\(p.headerTitle)] running=\(p.terminal.process.running) working=\(p.isWorking) busy=\(p.isBusy) risk=\(p.closeRisk) size=\(t.cols)x\(t.rows) lines=\(t.lines): \(p.visibleText().suffix(Int(DebugHooks.env["ONYX_LINES"] ?? "2") ?? 2))")
+                report(dir, "  pane \(i) closeAs=[Close \(c.closeName(for: p))?] cursor=\(p.terminal.getTerminal().options.cursorStyle) focused=\(c.focused === p) scrollbar=\(p.terminal.subviews.contains { $0 is NSScroller && !$0.isHidden }) width=\(Int(p.terminal.frame.width)) used=\(Int(p.terminal.getOptimalFrameSize().width)) top=[\(p.topLine())] title=[\(p.headerTitle)] running=\(p.terminal.process.running) working=\(p.isWorking) busy=\(p.isBusy) risk=\(p.closeRisk) size=\(t.cols)x\(t.rows) lines=\(t.lines): \(p.visibleText().suffix(Int(DebugHooks.env["NEXUS_LINES"] ?? "2") ?? 2))")
             }
             // The terminal leaves its default background transparent (the layer shows black
             // behind it on screen), so lay the picture over black as the window looks.

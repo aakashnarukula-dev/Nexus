@@ -1,11 +1,11 @@
-# Onyx
+# Nexus
 
 A fast, pitch-black macOS app that groups up to six normal terminals in one window. Each
 terminal is exactly what Terminal.app gives you — your login shell started the same way, your
 environment, your `gh`/git/vercel logins — with Claude Code or OpenAI Codex (sign in with your ChatGPT account).
 On fresh launch, choose Claude Code or Codex (ChatGPT). The selected assistant starts at the first prompt. Ctrl-Z / `fg` work on it; quit Claude and you're in your shell.
 
-![Four Claude terminals in one Onyx window, each header named after its task](docs/screenshots/four-terminals.png)
+![Four Claude terminals in one Nexus window, each header named after its task](docs/screenshots/four-terminals.png)
 
 ## Use
 
@@ -32,7 +32,7 @@ works and turns gray when it stops. Running sessions keep going in both layouts,
 to pane view restores the grid arrangement.
 
 Right-click a tab and choose **Pin Tab** to move it to the front and mark it with a pin icon.
-Onyx automatically reopens the saved workspace when it contains a pinned tab and starts on a
+Nexus automatically reopens the saved workspace when it contains a pinned tab and starts on a
 pinned conversation. Right-click and choose **Unpin Tab** to remove the pin.
 
 Layout follows the count: 1 full, 2 side by side, 3 side by side.
@@ -46,7 +46,7 @@ With two terminals this creates one stacked column. With three side-by-side term
 leaves one stacked column and one full-height pane. Drop in the center of a stacked pane
 to fill its column and move the displaced panes into nearby columns with room. Drop on a
 header to exchange places, or near the top of the content to stack above.
-Neighbors preview their new places while you drag. Move outside the grid to detach, or drag into another Onyx
+Neighbors preview their new places while you drag. Move outside the grid to detach, or drag into another Nexus
 window with room to attach. An orange insertion preview shows where it will land, and the
 floating pane animates into that slot on release. A single-terminal window can reattach too;
 its empty window closes. Drag back inside the original grid to return, or press Escape to
@@ -58,16 +58,16 @@ New terminals start in `~/Developer` (home if it doesn't exist). Scrollback: 10,
 The cursor is a blinking line. The selected terminal has an orange border. There is no scroll bar; scroll with the trackpad.
 Each header shows the folder while the shell is in front, otherwise the running program's
 own title — for Claude, the task it is working on, renamed as the task changes.
-Closing the last window keeps Onyx running, like Terminal; click the Dock icon for a new one.
+Closing the last window keeps Nexus running, like Terminal; click the Dock icon for a new one.
 
-**Reopening.** Onyx keeps a record of what is open (`~/Library/Application Support/Onyx/session.json`,
+**Reopening.** Nexus keeps a record of what is open (`~/Library/Application Support/Onyx/session.json`,
 updated every 2 s). After quitting or a crash, it can bring back the same windows, terminals and
-order. If there are no pins, Onyx asks before reopening the saved conversations. Each Claude
+order. If there are no pins, Nexus asks before reopening the saved conversations. Each Claude
 terminal returns to its conversation
 (`claude --dangerously-skip-permissions --resume <id>`, in the folder Claude ran in). Which conversation
 a terminal holds is read from Claude's own `~/.claude/sessions/<pid>.json`, so a Claude you
 started yourself, or one after `/clear`, is followed too. A conversation with no messages yet
-starts fresh, and if none had messages Onyx doesn't ask and just opens one terminal; programs other than Claude (dev servers, ssh) don't come back; a window you
+starts fresh, and if none had messages Nexus doesn't ask and just opens one terminal; programs other than Claude (dev servers, ssh) don't come back; a window you
 close on purpose doesn't come back.
 
 Fresh launches, `⌘N`, and `+` show an assistant picker. `⌘⇧N` opens your login shell
@@ -82,18 +82,18 @@ New and restored assistant terminals start in **YOLO mode**. Codex uses
 `--dangerously-skip-permissions` (Bypass Permissions). Both can run commands and
 edit files with your macOS account’s access without asking for tool approval.
 Claude Code may ask you to accept Bypass Permissions on first use.
-Onyx starts and resumes Codex with GPT-6.2 Sol, High reasoning effort, and Fast speed.
+Nexus starts and resumes Codex with GPT-6.2 Sol, High reasoning effort, and Fast speed.
 
 Saved Codex panes reopen `codex resume <id> --dangerously-bypass-approvals-and-sandbox`
 in their saved folder, returning each pane to its own conversation, even when several panes
-share a folder. Onyx captures Codex's session ID through its terminal title using a
+share a folder. Nexus captures Codex's session ID through its terminal title using a
 per-launch `tui.terminal_title` override. Tabs show a short version of the Codex conversation
 title when it is available. Shortened IDs are resolved against Codex's own local snapshot filenames
 and session index, only when there is a unique match.
 Older saved panes without IDs, unsupported CLI versions, or conversations whose ID cannot
 be resolved still open the conversation picker. If an exact resume fails (for example, an empty
-or deleted chat), Onyx falls back to the picker once. Choose the conversation once in the updated
-app so Onyx can remember it. Claude's automatic conversation restore remains unchanged.
+or deleted chat), Nexus falls back to the picker once. Choose the conversation once in the updated
+app so Nexus can remember it. Claude's automatic conversation restore remains unchanged.
 File drops paste paths; image attachment behavior depends on the CLI.
 
 ## Install
@@ -102,50 +102,52 @@ Needs macOS 14 or newer and Apple's Command Line Tools (`xcode-select --install`
 For terminals to start Claude, install [Claude Code](https://docs.claude.com/en/docs/claude-code)
 so `claude` is on your PATH. For ChatGPT, install [Codex CLI](https://learn.chatgpt.com/docs/cli)
 (`npm install -g @openai/codex`), run `codex`, and select **Sign in with ChatGPT**.
-Both CLIs use your existing local login. If the selected CLI is missing, Onyx leaves a plain shell
+Both CLIs use your existing local login. If the selected CLI is missing, Nexus leaves a plain shell
 with a message; install the CLI and run `claude` or `codex` there.
 
 ```
-git clone https://github.com/aakashnarukula-dev/onyx.git
-cd onyx
-scripts/bundle.sh          # builds (first time takes a few minutes, ~8 on a MacBook Air), installs /Applications/Onyx.app, pins it to the Dock
-open /Applications/Onyx.app
+git clone https://github.com/aakashnarukula-dev/nexus.git
+cd nexus
+scripts/bundle.sh          # builds (first time takes a few minutes, ~8 on a MacBook Air), installs /Applications/Nexus.app, pins it to the Dock
+open /Applications/Nexus.app
 ```
 
-Optional, once per Mac: `scripts/make-signing-cert.sh` adds a self-signed "Onyx Local Signing"
+Optional, once per Mac: `scripts/make-signing-cert.sh` adds a self-signed "Nexus Local Signing"
 certificate to your keychain (the first build after asks you to allow codesign to use it — enter
-your password, click Always Allow). Builds are then signed with it, so macOS keeps Onyx's
+your password, click Always Allow). Builds are then signed with it, so macOS keeps Nexus's
 permissions (microphone for Claude's voice input, folders) across updates instead of asking again.
 
-The install pins Onyx to the Dock once (it never adds a second icon); set `ONYX_NO_DOCK=1` to skip that.
+The install pins Nexus to the Dock once (it never adds a second icon); set `NEXUS_NO_DOCK=1` to skip that.
 
 Built on your Mac, so Gatekeeper doesn't block it. To update: `git pull && scripts/bundle.sh`
-(quit Onyx first). To uninstall: delete `/Applications/Onyx.app` and
+(quit Nexus first). To uninstall: delete `/Applications/Nexus.app` and
 `~/Library/Application Support/Onyx`.
 
 New terminals start in `~/Developer`, or your home folder if that doesn't exist.
 
 Each terminal keeps up to 2,500 lines of scrollback in memory by default. To change the
 limit, set `"scrollbackLines"` in `~/Library/Application Support/Onyx/settings.json` while
-Onyx is closed. Use 0 to disable scrollback or up to 10,000 for a longer history.
+Nexus is closed. Use 0 to disable scrollback or up to 10,000 for a longer history.
 
 ## Build
 
 ```
 scripts/test.sh      # unit tests (Swift Testing)
-scripts/bundle.sh    # release build -> /Applications/Onyx.app
+scripts/bundle.sh    # release build -> /Applications/Nexus.app
 ```
 
 Use `scripts/bundle.sh --clean-build-cache` to reclaim SwiftPM build space after installation.
 The next build will compile from scratch.
 
 SwiftTerm v1.20.0 is vendored in `Vendor/SwiftTerm` with its Metal shader left out of the
-build (the Command Line Tools have no `metal` compiler; Onyx uses the CoreText renderer).
-One patch: `CSI 0 SP q` restores the user's cursor shape (Onyx's blinking line) instead of a block.
+build (the Command Line Tools have no `metal` compiler; Nexus uses the CoreText renderer).
+One patch: `CSI 0 SP q` restores the user's cursor shape (Nexus's blinking line) instead of a block.
 
-Test hooks (inert unless set): `ONYX_PANE_COMMAND`, `ONYX_SNAPSHOT` + `ONYX_SCRIPT`,
-`ONYX_TIMING` — see `Sources/Onyx/DebugHooks.swift`.
+Test hooks (inert unless set): `NEXUS_PANE_COMMAND`, `NEXUS_SNAPSHOT` + `NEXUS_SCRIPT`,
+`NEXUS_TIMING` — see `Sources/Nexus/DebugHooks.swift`.
 
 ## License
 
 MIT — see `LICENSE`. SwiftTerm (in `Vendor/SwiftTerm`) keeps its own MIT license.
+
+Existing installations retain the Onyx application-support directory to preserve saved workspaces and settings. Nexus has a new app identifier, so macOS may ask for permissions again. The installer also accepts the existing Onyx signing certificate.

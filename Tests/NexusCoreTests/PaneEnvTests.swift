@@ -1,13 +1,13 @@
 import Foundation
 import Testing
-@testable import OnyxCore
+@testable import NexusCore
 
 struct PaneEnvTests {
     @Test func addsTerminalVars() {
         let env = PaneEnv.build(base: ["PATH": "/usr/bin", "HOME": "/h"], locale: nil)
         #expect(env["TERM"] == "xterm-256color")
         #expect(env["COLORTERM"] == "truecolor")
-        #expect(env["TERM_PROGRAM"] == "Onyx")
+        #expect(env["TERM_PROGRAM"] == "Nexus")
         #expect(env["PATH"] == "/usr/bin" && env["HOME"] == "/h")
     }
 
@@ -35,12 +35,12 @@ struct PaneEnvTests {
 
     @Test func zshStartsAsPlainLoginShellWithFirstCommand() {
         let l = PaneEnv.launch(shell: "/bin/zsh", firstCommand: "claude --dangerously-skip-permissions",
-                               zdotdir: "/onyx/zsh", userZdotdir: "/u/zdot")
+                               zdotdir: "/nexus/zsh", userZdotdir: "/u/zdot")
         #expect(l.args.isEmpty)                      // login + interactive, like Terminal.app
         #expect(l.execName == "-zsh")
-        #expect(l.env["ZDOTDIR"] == "/onyx/zsh")
-        #expect(l.env["ONYX_USER_ZDOTDIR"] == "/u/zdot")
-        #expect(l.env["ONYX_FIRST_COMMAND"] == "claude --dangerously-skip-permissions")
+        #expect(l.env["ZDOTDIR"] == "/nexus/zsh")
+        #expect(l.env["NEXUS_USER_ZDOTDIR"] == "/u/zdot")
+        #expect(l.env["NEXUS_FIRST_COMMAND"] == "claude --dangerously-skip-permissions")
     }
 
     @Test func otherShellsFallBackToCommandThenShell() {
@@ -65,8 +65,8 @@ struct PaneEnvTests {
         let zsh = PaneEnv.launch(shell: "/bin/zsh", firstCommand: "codex resume", zdotdir: "/z",
                                 userZdotdir: nil, submitFirstCommand: false)
         #expect(zsh.args.isEmpty)
-        #expect(zsh.env["ONYX_FIRST_COMMAND"] == "codex resume")
-        #expect(zsh.env["ONYX_PREFILL_ONLY"] == "1")
+        #expect(zsh.env["NEXUS_FIRST_COMMAND"] == "codex resume")
+        #expect(zsh.env["NEXUS_PREFILL_ONLY"] == "1")
         #expect(zsh.initialInput == nil)
 
         for (shell, zdotdir) in [("/bin/bash", "/z"), ("/bin/zsh", "")] {
@@ -80,7 +80,7 @@ struct PaneEnvTests {
 
     @Test func zshIntegrationRestoresUserSetupAndRunsCommandOnce() throws {
         let s = ZshIntegration.zshenv
-        #expect(s.contains(#"ZDOTDIR="$ONYX_USER_ZDOTDIR""#))
+        #expect(s.contains(#"ZDOTDIR="$NEXUS_USER_ZDOTDIR""#))
         #expect(s.contains("unset ZDOTDIR"))
         #expect(s.contains(#"source "${ZDOTDIR:-$HOME}/.zshenv""#))
         #expect(s.contains("add-zle-hook-widget -d zle-line-init"))
@@ -93,7 +93,7 @@ struct PaneEnvTests {
     @Test func bothAssistantsLaunchThroughLoginShells() {
         for assistant in Assistant.allCases {
             let zsh = PaneEnv.launch(shell: "/bin/zsh", firstCommand: assistant.command, zdotdir: "/z", userZdotdir: nil)
-            #expect(zsh.env["ONYX_FIRST_COMMAND"] == assistant.command)
+            #expect(zsh.env["NEXUS_FIRST_COMMAND"] == assistant.command)
             let bash = PaneEnv.launch(shell: "/bin/bash", firstCommand: assistant.command, zdotdir: "/z", userZdotdir: nil)
             #expect(bash.args[3].contains("command -v \(assistant.rawValue)"))
             #expect(bash.args[3].contains(assistant.command))
@@ -108,7 +108,7 @@ struct PaneEnvTests {
             let expected = resuming ? "codex resume" : "codex"
             #expect(command == "\(expected) --dangerously-bypass-approvals-and-sandbox -c 'tui.terminal_title=[\"session-id\",\"thread-name\"]' --model gpt-6.2-sol -c 'model_reasoning_effort=\"high\"' -c 'service_tier=\"fast\"'")
             let zsh = PaneEnv.launch(shell: "/bin/zsh", firstCommand: command, zdotdir: "/z", userZdotdir: nil)
-            #expect(zsh.env["ONYX_FIRST_COMMAND"] == command)
+            #expect(zsh.env["NEXUS_FIRST_COMMAND"] == command)
             let bash = PaneEnv.launch(shell: "/bin/bash", firstCommand: command, zdotdir: "/z", userZdotdir: nil)
             #expect(bash.args[3].contains("then \(command);"))
         }

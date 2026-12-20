@@ -32,13 +32,13 @@ public struct Settings: Codable, Equatable, Sendable {
 
     public init() {}
 
-    public static func load(_ paths: OnyxPaths) -> Settings {
+    public static func load(_ paths: NexusPaths) -> Settings {
         guard let data = try? Data(contentsOf: paths.settings),
               let s = try? JSONDecoder().decode(Settings.self, from: data) else { return Settings() }
         return s
     }
 
-    public func save(_ paths: OnyxPaths) throws {
+    public func save(_ paths: NexusPaths) throws {
         try FileManager.default.createDirectory(at: paths.home, withIntermediateDirectories: true)
         let enc = JSONEncoder()
         enc.outputFormatting = [.prettyPrinted, .sortedKeys]

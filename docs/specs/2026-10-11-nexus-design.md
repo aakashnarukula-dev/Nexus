@@ -1,8 +1,8 @@
-# Onyx — design spec
+# Nexus — design spec
 
-> **Scope change (owner, 2026-10-11):** Onyx is plain terminals grouped in one window, each
+> **Scope change (owner, 2026-10-11):** Nexus is plain terminals grouped in one window, each
 > starting Claude in auto mode — nothing else. The accounts chip (§6), same-repo safety /
-> `onyx-pane` (§7) and the pane system prompt were built and then removed. Panes use the
+> `nexus-pane` (§7) and the pane system prompt were built and then removed. Panes use the
 > user's own shell, environment and logins exactly like Terminal.app. Sections 6–7 are kept
 > for history only.
 
@@ -34,7 +34,7 @@ No code or logic is reused from claude-fleet; there is no orchestrator.
 ### Assumptions (owner may correct)
 - Closing a pane re-flows the rest of the layout; closing the last pane closes the window.
 - Exiting Claude leaves a normal login `zsh` in that pane.
-- App name "Onyx" is a working name.
+- App name "Nexus" is a working name.
 
 ### Success criteria
 - Cold launch to typing-ready terminal < 300 ms (Claude's own startup excluded).
@@ -47,7 +47,7 @@ No code or logic is reused from claude-fleet; there is no orchestrator.
 
 - Swift 6, AppKit (no SwiftUI — the Command Line Tools on this Mac lack the SwiftUI macro plugin).
 - [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm) `LocalProcessTerminalView` for PTY + rendering.
-- Swift Package Manager; `scripts/bundle.sh` wraps the built binary into `Onyx.app` and installs it to `/Applications`.
+- Swift Package Manager; `scripts/bundle.sh` wraps the built binary into `Nexus.app` and installs it to `/Applications`.
 - Tests: XCTest via `swift test` (not swift-testing — its macro plugin is flaky under CLT).
 
 ## 3. Components
@@ -61,7 +61,7 @@ No code or logic is reused from claude-fleet; there is no orchestrator.
 | `AppController` | Window list, menu + shortcuts, "7th pane → new window" rule. | `WindowController` |
 | `AccountStore` | GitHub accounts (from `gh`), Vercel tokens (Keychain), active default. | `gh`, Security.framework |
 | `SessionEnv` | Builds the env vars for a new pane from the active accounts. | `AccountStore` |
-| `onyx-pane` CLI | Presence registry + per-repo push lock (§7). Second executable in the same package. | filesystem only |
+| `nexus-pane` CLI | Presence registry + per-repo push lock (§7). Second executable in the same package. | filesystem only |
 | `PanePrompt` | Text appended to Claude's system prompt for every pane (§7). | — |
 
 ## 4. Layout
@@ -85,7 +85,7 @@ Panes keep creation order (column-major). Dividers drag freely (min pane 200×12
 ## 5. Terminal pane
 
 - Spawns `/bin/zsh -l -i -c 'claude --permission-mode auto --append-system-prompt-file <PanePrompt path>; exec /bin/zsh -l -i'` with cwd `~/Developer`.
-- Env = user's environment + `SessionEnv` vars + `ONYX_PANE_ID=<uuid>` + `TERM=xterm-256color`.
+- Env = user's environment + `SessionEnv` vars + `NEXUS_PANE_ID=<uuid>` + `TERM=xterm-256color`.
 - Header shows the foreground process title (from the terminal's title escape) and the GitHub login badge.
 - Pane process exit (shell `exit`) closes the pane.
 - Font: SF Mono 13 (setting). Colors: background `#000000`, foreground `#d4d4d4`, cursor `#ffffff`, ANSI palette tuned for black.
@@ -98,27 +98,27 @@ Panes keep creation order (column-major). Dividers drag freely (min pane 200×12
 
 SSH remotes ignore `GH_TOKEN`; panes note this in the account popover only.
 
-**Vercel.** The Vercel CLI keeps one login, so Onyx stores personal access tokens instead: "Add Vercel account" asks for a label + token (created at vercel.com/account/tokens), validates it with `vercel whoami --token`, saves it to the Keychain. Active account → `VERCEL_TOKEN`.
+**Vercel.** The Vercel CLI keeps one login, so Nexus stores personal access tokens instead: "Add Vercel account" asks for a label + token (created at vercel.com/account/tokens), validates it with `vercel whoami --token`, saves it to the Keychain. Active account → `VERCEL_TOKEN`.
 
-**UI.** Top-bar chip `● gh: <login> · ▲ <vercel label>`; click → popover listing accounts, pick active, add/remove. Change applies to new panes only. Settings live in `~/Library/Application Support/Onyx/settings.json` (no secrets); tokens only in the Keychain.
+**UI.** Top-bar chip `● gh: <login> · ▲ <vercel label>`; click → popover listing accounts, pick active, add/remove. Change applies to new panes only. Settings live in `~/Library/Application Support/Nexus/settings.json` (no secrets); tokens only in the Keychain.
 
 ## 7. Same-repo safety
 
 Goal: two panes never edit the same working tree at once, and pushes never race.
 
-**Presence registry** — `~/Library/Application Support/Onyx/panes/<ONYX_PANE_ID>.json` = `{pid, repoRoot, worktree, branch, task, updatedAt}`. Entries whose `pid` is dead are pruned on every read.
+**Presence registry** — `~/Library/Application Support/Nexus/panes/<NEXUS_PANE_ID>.json` = `{pid, repoRoot, worktree, branch, task, updatedAt}`. Entries whose `pid` is dead are pruned on every read.
 
-**`onyx-pane` CLI** (on `PATH` inside panes):
-- `onyx-pane claim <dir> "<task>"` — registers this pane in the repo containing `<dir>`. If another live pane already holds that repo's main checkout, prints `USE_WORKTREE <path> <branch>` and creates the worktree at `<repo>/.onyx-worktrees/<short-id>` on branch `onyx/<short-id>` (dir added to `.git/info/exclude`). Otherwise prints `OK <repoRoot>`.
-- `onyx-pane who [<dir>]` — lists live panes in that repo and their tasks.
-- `onyx-pane push` — takes the per-repo lock (atomic `mkdir` lock holding the pid, waits up to 5 min, stale-lock steal when pid dead), then `git fetch` + `git rebase origin/<target>`; prints `CONFLICT <files>` and stops (lock released) or pushes and prints `PUSHED <sha>`. For a worktree branch, target is the repo's default branch: rebase onto `origin/<default>`, push `HEAD` to `origin/<default>` (the main-checkout pane picks it up on its own next rebase); `release` then removes the merged worktree + branch. No `origin` → prints `NO_REMOTE`, exits 2, branch kept for the owner.
-- `onyx-pane release` — drops this pane's claim; removes its worktree if merged.
+**`nexus-pane` CLI** (on `PATH` inside panes):
+- `nexus-pane claim <dir> "<task>"` — registers this pane in the repo containing `<dir>`. If another live pane already holds that repo's main checkout, prints `USE_WORKTREE <path> <branch>` and creates the worktree at `<repo>/.nexus-worktrees/<short-id>` on branch `nexus/<short-id>` (dir added to `.git/info/exclude`). Otherwise prints `OK <repoRoot>`.
+- `nexus-pane who [<dir>]` — lists live panes in that repo and their tasks.
+- `nexus-pane push` — takes the per-repo lock (atomic `mkdir` lock holding the pid, waits up to 5 min, stale-lock steal when pid dead), then `git fetch` + `git rebase origin/<target>`; prints `CONFLICT <files>` and stops (lock released) or pushes and prints `PUSHED <sha>`. For a worktree branch, target is the repo's default branch: rebase onto `origin/<default>`, push `HEAD` to `origin/<default>` (the main-checkout pane picks it up on its own next rebase); `release` then removes the merged worktree + branch. No `origin` → prints `NO_REMOTE`, exits 2, branch kept for the owner.
+- `nexus-pane release` — drops this pane's claim; removes its worktree if merged.
 
 **`PanePrompt`** (appended to every Claude session) tells Claude to:
-1. Run `onyx-pane claim` before editing any git repo; if told `USE_WORKTREE`, `cd` there and work only there.
-2. Always push via `onyx-pane push`; never `git push --force`.
-3. On `CONFLICT`: resolve keeping both sides' intent, run the project's tests, re-run `onyx-pane push`. If the right resolution is a judgment call (both sides changed the same logic differently), stop and ask the owner.
-4. Run `onyx-pane release` when the task is done.
+1. Run `nexus-pane claim` before editing any git repo; if told `USE_WORKTREE`, `cd` there and work only there.
+2. Always push via `nexus-pane push`; never `git push --force`.
+3. On `CONFLICT`: resolve keeping both sides' intent, run the project's tests, re-run `nexus-pane push`. If the right resolution is a judgment call (both sides changed the same logic differently), stop and ask the owner.
+4. Run `nexus-pane release` when the task is done.
 5. Respect the repo's own `CLAUDE.md` rules (e.g. ship scripts) — they win over generic push steps.
 
 ## 8. Shortcuts & menu
@@ -140,11 +140,11 @@ Focused pane: 1 pt `#2a2a2a` border vs `#111111` for others. No animations.
 - `claude` missing → pane shows one dim line "claude not found — plain shell" and stays a shell.
 - `gh` token fetch fails → pane opens without `GH_TOKEN`; badge shows `gh: none` in dim red.
 - Invalid Vercel token on add → inline error, not saved.
-- Registry dir unwritable → `onyx-pane` exits non-zero with a message; Claude falls back to asking the owner.
+- Registry dir unwritable → `nexus-pane` exits non-zero with a message; Claude falls back to asking the owner.
 
 ## 10. Testing
 
-- Unit (XCTest): `GridLayout` for n = 0…7; `SessionEnv` env building; `onyx-pane` claim/who/release/lock against temp git repos with two fake pane ids, including dead-pid pruning, stale-lock steal, rebase conflict detection, worktree merge-back.
+- Unit (XCTest): `GridLayout` for n = 0…7; `SessionEnv` env building; `nexus-pane` claim/who/release/lock against temp git repos with two fake pane ids, including dead-pid pruning, stale-lock steal, rebase conflict detection, worktree merge-back.
 - Manual checklist: launch time, add 1→7 panes, closes re-flow, divider drag, account switch affects only new panes, `gh api user` + `vercel whoami` inside a pane, two panes on one test repo end with both commits on `main`.
 
 ## 11. Out of scope (v1)

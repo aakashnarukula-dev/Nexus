@@ -1,5 +1,5 @@
 import Testing
-@testable import OnyxCore
+@testable import NexusCore
 
 struct ClearTests {
     /// ⌘K like Terminal.app: wipe scrollback locally, then Ctrl-L so the shell (or Claude) redraws.
@@ -36,7 +36,7 @@ struct PaneTitleTests {
     }
 
     @Test func ordinaryTitlesStayAsTheyAre() {
-        #expect(PaneTitle.plain("~/Developer/onyx") == "~/Developer/onyx")
+        #expect(PaneTitle.plain("~/Developer/nexus") == "~/Developer/nexus")
         #expect(PaneTitle.plain("vim") == "vim")
         #expect(PaneTitle.plain("") == "")
     }

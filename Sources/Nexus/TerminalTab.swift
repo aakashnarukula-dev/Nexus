@@ -1,5 +1,5 @@
 import AppKit
-import OnyxCore
+import NexusCore
 
 class TitleBarButton: NSButton {
     override var mouseDownCanMoveWindow: Bool { false }
@@ -188,7 +188,7 @@ final class TabDragWindow: NSPanel {
         hidesOnDeactivate = false
         level = .floating
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        title = "Onyx"
+        title = "Nexus"
         titleVisibility = .hidden
         titlebarAppearsTransparent = true
         appearance = NSAppearance(named: .darkAqua)

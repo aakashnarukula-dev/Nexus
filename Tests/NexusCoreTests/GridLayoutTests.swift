@@ -1,6 +1,6 @@
 import CoreGraphics
 import Testing
-@testable import OnyxCore
+@testable import NexusCore
 
 struct GridLayoutTests {
     @Test func columns() {

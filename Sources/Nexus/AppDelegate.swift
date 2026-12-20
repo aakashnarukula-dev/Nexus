@@ -1,15 +1,15 @@
 import AppKit
-import OnyxCore
+import NexusCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelegate {
-    let paths = OnyxPaths()
+    let paths = NexusPaths()
     var settings = Settings()
     private var controllers: [WindowController] = []
     var windowControllers: [WindowController] { controllers }
     private let shell = PaneEnv.loginShell()
     private var zshDir = ""
     private let launchedAt = ProcessInfo.processInfo.systemUptime
-    private let timing = ProcessInfo.processInfo.environment["ONYX_TIMING"] != nil
+    private let timing = ProcessInfo.processInfo.environment["NEXUS_TIMING"] != nil
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = MainMenu.build()
@@ -40,9 +40,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
         DebugHooks.runScriptIfAny(self)
     }
 
-    /// Like Terminal.app: closing the last window leaves Onyx running; the Dock icon reopens one.
+    /// Like Terminal.app: closing the last window leaves Nexus running; the Dock icon reopens one.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        DebugHooks.env["ONYX_SNAPSHOT"] != nil
+        DebugHooks.env["NEXUS_SNAPSHOT"] != nil
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -51,7 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard DebugHooks.env["ONYX_SNAPSHOT"] != nil || confirmClose(controllers.flatMap(\.panes).map(\.closeRisk), .app) else {
+        guard DebugHooks.env["NEXUS_SNAPSHOT"] != nil || confirmClose(controllers.flatMap(\.panes).map(\.closeRisk), .app) else {
             return .terminateCancel
         }
         // Record what is open before the panes stop, then stop recording.
@@ -130,7 +130,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
     private func assistantForNewTerminal() -> Assistant? {
         guard settings.askForAssistant else { return settings.assistant }
         // Existing scripted terminal tests stay noninteractive and never change preferences.
-        if DebugHooks.env["ONYX_SNAPSHOT"] != nil { return settings.assistant }
+        if DebugHooks.env["NEXUS_SNAPSHOT"] != nil { return settings.assistant }
         guard !choosingAssistant else { return nil }
         choosingAssistant = true
         defer { choosingAssistant = false }
@@ -221,9 +221,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
     private var sessionTimer: Timer?
     private var lastSavedSession: SessionState?
     private var terminating = false
-    /// Test runs (`ONYX_SNAPSHOT`) leave the real session and settings alone unless given their own ONYX_HOME.
+    /// Test runs (`NEXUS_SNAPSHOT`) leave the real session and settings alone unless given their own NEXUS_HOME.
     private var usesRealHome: Bool {
-        DebugHooks.env["ONYX_SNAPSHOT"] == nil || DebugHooks.env["ONYX_HOME"] != nil
+        DebugHooks.env["NEXUS_SNAPSHOT"] == nil || DebugHooks.env["NEXUS_HOME"] != nil
     }
 
     /// A pin opts in to automatic restore. Other workspaces can reopen through the launch prompt.
@@ -234,7 +234,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
         let n = saved.conversations(where: claude.hasTranscript).count
             + saved.windows.flatMap(\.panes).filter { $0.assistant == .codex }.count
         guard n > 0 else { return false }
-        if DebugHooks.env["ONYX_SNAPSHOT"] != nil { return true }
+        if DebugHooks.env["NEXUS_SNAPSHOT"] != nil { return true }
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
         alert.messageText = "Reopen your last terminals?"
@@ -491,7 +491,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
 
     func log(_ what: String) {
         guard timing else { return }
-        FileHandle.standardError.write(Data(String(format: "[onyx] %@ (+%.0f ms since launch)\n", what,
+        FileHandle.standardError.write(Data(String(format: "[nexus] %@ (+%.0f ms since launch)\n", what,
                                                    (ProcessInfo.processInfo.systemUptime - launchedAt) * 1000).utf8))
     }
 }

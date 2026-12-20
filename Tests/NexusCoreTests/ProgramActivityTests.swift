@@ -1,5 +1,5 @@
 import Testing
-@testable import OnyxCore
+@testable import NexusCore
 
 struct ProgramActivityTests {
     @Test func rootReportsDistinguishWorkFromWaitingOrStopping() {

@@ -1,5 +1,5 @@
 import AppKit
-import OnyxCore
+import NexusCore
 import SwiftTerm
 
 @MainActor protocol PaneViewDelegate: AnyObject {
@@ -10,7 +10,7 @@ import SwiftTerm
 
 /// One independent terminal: a thin header (title, close) over a SwiftTerm view.
 final class PaneView: NSView, @preconcurrency LocalProcessTerminalViewDelegate {
-    let terminal: OnyxTerminalView
+    let terminal: NexusTerminalView
     weak var delegate: PaneViewDelegate?
     /// Header dragging rearranges panes, tears them off, or joins another window.
     var onHeaderDrag: ((PaneView, PaneHeader.DragPhase, NSEvent) -> Void)?
@@ -31,7 +31,7 @@ final class PaneView: NSView, @preconcurrency LocalProcessTerminalViewDelegate {
     init(cwd: String, fontSize: CGFloat, scrollbackLines: Int) {
         self.cwd = cwd
         let options = TerminalOptions(scrollback: scrollbackLines, kittyImageCacheLimitBytes: 32 * 1024 * 1024)
-        terminal = OnyxTerminalView(frame: .zero, options: options)
+        terminal = NexusTerminalView(frame: .zero, options: options)
         super.init(frame: .zero)
         wantsLayer = true
         layer?.backgroundColor = Theme.background.cgColor
@@ -56,7 +56,7 @@ final class PaneView: NSView, @preconcurrency LocalProcessTerminalViewDelegate {
         terminal.subviews.compactMap { $0 as? NSScroller }.forEach { $0.isHidden = true }
 
         header.title = (cwd as NSString).abbreviatingWithTildeInPath
-        header.toolTip = "Drag onto a header to rearrange, away to detach, or into another Onyx window to attach."
+        header.toolTip = "Drag onto a header to rearrange, away to detach, or into another Nexus window to attach."
         header.onClose = { [weak self] in self?.requestClose() }
         header.onClick = { [weak self] in self?.focus() }
         header.onDrag = { [weak self] phase, event in
@@ -527,13 +527,13 @@ final class PaneHeader: NSView {
 }
 
 /// The terminal view. Coming from another app, the first click on a terminal selects it (instead
-/// of only bringing Onyx forward); that click is not passed to the program, so it can't move
+/// of only bringing Nexus forward); that click is not passed to the program, so it can't move
 /// Claude's cursor or start a selection.
-final class OnyxTerminalView: LocalProcessTerminalView {
+final class NexusTerminalView: LocalProcessTerminalView {
     private var activatingClick: Int?  // event number of the click that may bring the window forward
     private var swallowing = false      // that click's down … up is in progress
 
-    // Output can scroll thousands of rows per second. Onyx hides the scrollbar and
+    // Output can scroll thousands of rows per second. Nexus hides the scrollbar and
     // has no scroll listener, so there's no AppKit control to update for each row.
     override func scrolled(source terminal: Terminal, yDisp: Int) {}
 

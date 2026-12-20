@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import OnyxCore
+@testable import NexusCore
 
 struct SettingsTests {
     @Test func defaultFontIsFourteenPoints() {

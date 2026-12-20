@@ -37,7 +37,7 @@ public enum PaneEnv {
         env["COLORTERM"] = "truecolor"
         // Codex uses terminal colors to distinguish its composer and submitted prompts.
         if assistant == .codex { env.removeValue(forKey: "NO_COLOR") }
-        env["TERM_PROGRAM"] = "Onyx"
+        env["TERM_PROGRAM"] = "Nexus"
         // Finder-launched apps get no LANG; Terminal.app derives one from the region.
         if env["LANG"]?.isEmpty ?? true {
             let candidate = locale.map { "\($0).UTF-8" }
@@ -64,9 +64,9 @@ public enum PaneEnv {
             return Launch(args: [], execName: "-" + name, env: [:], initialInput: nil)
         }
         if name == "zsh", !zdotdir.isEmpty || submitFirstCommand {
-            var env = ["ZDOTDIR": zdotdir, "ONYX_FIRST_COMMAND": firstCommand]
-            if let userZdotdir { env["ONYX_USER_ZDOTDIR"] = userZdotdir }
-            if !submitFirstCommand { env["ONYX_PREFILL_ONLY"] = "1" }
+            var env = ["ZDOTDIR": zdotdir, "NEXUS_FIRST_COMMAND": firstCommand]
+            if let userZdotdir { env["NEXUS_USER_ZDOTDIR"] = userZdotdir }
+            if !submitFirstCommand { env["NEXUS_PREFILL_ONLY"] = "1" }
             return Launch(args: [], execName: "-" + name, env: env, initialInput: nil)
         }
         if !submitFirstCommand {
@@ -97,38 +97,38 @@ public enum PaneEnv {
 /// first command at the first prompt (as if the user typed it).
 public enum ZshIntegration {
     public static let zshenv = #"""
-    # Onyx: give zsh back the user's own startup files, then put one command at the first prompt.
-    if [[ -n "${ONYX_USER_ZDOTDIR-}" ]]; then ZDOTDIR="$ONYX_USER_ZDOTDIR"; else unset ZDOTDIR; fi
-    unset ONYX_USER_ZDOTDIR
+    # Nexus: give zsh back the user's own startup files, then put one command at the first prompt.
+    if [[ -n "${NEXUS_USER_ZDOTDIR-}" ]]; then ZDOTDIR="$NEXUS_USER_ZDOTDIR"; else unset ZDOTDIR; fi
+    unset NEXUS_USER_ZDOTDIR
     [[ -r "${ZDOTDIR:-$HOME}/.zshenv" ]] && source "${ZDOTDIR:-$HOME}/.zshenv"
 
-    if [[ -o interactive && -n "${ONYX_FIRST_COMMAND-}" ]]; then
-      typeset -g _onyx_first="$ONYX_FIRST_COMMAND"
-      typeset -g _onyx_prefill="${ONYX_PREFILL_ONLY-}"
-      unset ONYX_FIRST_COMMAND ONYX_PREFILL_ONLY
+    if [[ -o interactive && -n "${NEXUS_FIRST_COMMAND-}" ]]; then
+      typeset -g _nexus_first="$NEXUS_FIRST_COMMAND"
+      typeset -g _nexus_prefill="${NEXUS_PREFILL_ONLY-}"
+      unset NEXUS_FIRST_COMMAND NEXUS_PREFILL_ONLY
       # Set up after the user's .zshrc (first precmd), so their own line-init widgets stay intact.
-      _onyx_arm() {
-        precmd_functions=(${precmd_functions:#_onyx_arm})
+      _nexus_arm() {
+        precmd_functions=(${precmd_functions:#_nexus_arm})
         autoload -Uz add-zle-hook-widget
-        zle -N _onyx_type_first
-        add-zle-hook-widget zle-line-init _onyx_type_first
+        zle -N _nexus_type_first
+        add-zle-hook-widget zle-line-init _nexus_type_first
       }
-      _onyx_type_first() {
-        add-zle-hook-widget -d zle-line-init _onyx_type_first
-        if [[ -n "$_onyx_prefill" ]]; then
-          BUFFER="$_onyx_first"
+      _nexus_type_first() {
+        add-zle-hook-widget -d zle-line-init _nexus_type_first
+        if [[ -n "$_nexus_prefill" ]]; then
+          BUFFER="$_nexus_first"
           CURSOR=$#BUFFER
-        elif [[ "$_onyx_first" == claude* ]] && (( ! $+commands[claude] )); then
+        elif [[ "$_nexus_first" == claude* ]] && (( ! $+commands[claude] )); then
           zle -M 'claude not found — plain shell'
-        elif [[ "$_onyx_first" == codex || "$_onyx_first" == codex\ * ]] && (( ! $+commands[codex] )); then
+        elif [[ "$_nexus_first" == codex || "$_nexus_first" == codex\ * ]] && (( ! $+commands[codex] )); then
           zle -M 'codex not found — install Codex CLI, then run codex'
         else
-          BUFFER="$_onyx_first"
+          BUFFER="$_nexus_first"
           zle accept-line
         fi
-        unset _onyx_first _onyx_prefill
+        unset _nexus_first _nexus_prefill
       }
-      precmd_functions+=(_onyx_arm)
+      precmd_functions+=(_nexus_arm)
     fi
     """# + "\n"
 

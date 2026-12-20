@@ -1,8 +1,8 @@
 import AppKit
-import OnyxCore
+import NexusCore
 
 /// Window that reports which pane's terminal got keyboard focus.
-final class OnyxWindow: NSWindow {
+final class NexusWindow: NSWindow {
     var onFirstResponder: ((NSResponder?) -> Void)?
 
     override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
@@ -41,7 +41,7 @@ final class TopBar: NSView {
     func paneDropFrame(for pane: PaneView, from source: WindowController, at point: NSPoint) -> NSRect?
 }
 
-/// One Onyx window holding up to `GridLayout.maxPanes` independent terminals.
+/// One Nexus window holding up to `GridLayout.maxPanes` independent terminals.
 final class WindowController: NSWindowController, NSWindowDelegate, PaneViewDelegate {
     weak var host: WindowControllerDelegate?
     let topBar = TopBar()
@@ -72,10 +72,10 @@ final class WindowController: NSWindowController, NSWindowDelegate, PaneViewDele
 
     init(owner: WindowControllerDelegate, frame: NSRect) {
         self.host = owner
-        let window = OnyxWindow(contentRect: frame,
+        let window = NexusWindow(contentRect: frame,
                                 styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                                 backing: .buffered, defer: false)
-        window.title = "Onyx"
+        window.title = "Nexus"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.backgroundColor = Theme.background
@@ -612,7 +612,7 @@ func confirmClose(_ risks: [PaneView.CloseRisk], _ kind: CloseKind, name: String
     let alert = NSAlert()
     switch kind {
     case .app:
-        alert.messageText = "Quit Onyx?"
+        alert.messageText = "Quit Nexus?"
         if working > 0 { lines.append("Something is still working in \(n(working, "terminal", "terminals")); quitting stops it.") }
         lines.append("Next launch can reopen your saved Claude and Codex conversations.")
     case .pane, .window:
