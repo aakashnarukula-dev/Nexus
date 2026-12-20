@@ -20,11 +20,11 @@ private final class PresetButton: NSButton {
         setAccessibilityLabel("\(title), \(subtitle)")
         titleLabel.stringValue = title
         titleLabel.font = .systemFont(ofSize: 15, weight: .semibold)
-        titleLabel.frame = NSRect(x: 14, y: 18, width: frame.width - 28, height: 20)
+        titleLabel.frame = NSRect(x: 12, y: 11, width: frame.width - 24, height: 20)
         subtitleLabel.stringValue = subtitle
         subtitleLabel.font = .systemFont(ofSize: 11, weight: .medium)
         subtitleLabel.lineBreakMode = .byTruncatingTail
-        subtitleLabel.frame = NSRect(x: 14, y: 43, width: frame.width - 28, height: 16)
+        subtitleLabel.frame = NSRect(x: 12, y: 35, width: frame.width - 24, height: 16)
         addSubview(titleLabel)
         addSubview(subtitleLabel)
         updateAppearance()
@@ -70,7 +70,7 @@ final class CodexLaunchDialog: NSObject, NSWindowDelegate {
 
     private init(models: [Model]) { self.models = models }
 
-    static func choose() -> Selection? {
+    static func choose(parent: NSWindow?) -> Selection? {
         let root = ProcessInfo.processInfo.environment["CODEX_HOME"].map { URL(fileURLWithPath: $0) }
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex")
         let data = try? Data(contentsOf: root.appendingPathComponent("models_cache.json"))
@@ -81,7 +81,7 @@ final class CodexLaunchDialog: NSObject, NSWindowDelegate {
             Model(slug: $0.0, display_name: $0.1, visibility: "list", supported_reasoning_levels: levels, default_reasoning_level: "high")
         }
         let dialog = CodexLaunchDialog(models: available.isEmpty ? fallback : available)
-        return withExtendedLifetime(dialog) { dialog.run() }
+        return withExtendedLifetime(dialog) { dialog.run(parent: parent) }
     }
 
     @objc private func modelChanged() {
@@ -112,8 +112,8 @@ final class CodexLaunchDialog: NSObject, NSWindowDelegate {
     @objc private func cancel() { NSApp.stopModal() }
     func windowShouldClose(_ sender: NSWindow) -> Bool { cancel(); return false }
 
-    private func run() -> Selection? {
-        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 600, height: 480),
+    private func run(parent: NSWindow?) -> Selection? {
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 520, height: 260),
                             styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
         self.panel = panel
         panel.delegate = self
@@ -122,7 +122,7 @@ final class CodexLaunchDialog: NSObject, NSWindowDelegate {
         panel.isMovableByWindowBackground = true
         panel.backgroundColor = NSColor(white: 0.075, alpha: 1)
         panel.appearance = NSAppearance(named: .darkAqua)
-        let content = FlippedView(frame: NSRect(x: 0, y: 0, width: 600, height: 480))
+        let content = FlippedView(frame: NSRect(x: 0, y: 0, width: 520, height: 260))
         panel.contentView = content
         func label(_ text: String, x: CGFloat, y: CGFloat, width: CGFloat, size: CGFloat, weight: NSFont.Weight = .regular, color: CGFloat = 0.94) {
             let field = NSTextField(labelWithString: text)
@@ -131,15 +131,11 @@ final class CodexLaunchDialog: NSObject, NSWindowDelegate {
             field.frame = NSRect(x: x, y: y, width: width, height: size + 8)
             content.addSubview(field)
         }
-        label("NEXUS  /  CODEX", x: 28, y: 31, width: 500, size: 10, weight: .bold, color: 0.56)
-        label("Set up your session", x: 28, y: 54, width: 540, size: 25, weight: .semibold)
-        label("Choose a starting point, then make it yours.", x: 28, y: 90, width: 540, size: 13, color: 0.62)
-        label("START WITH", x: 28, y: 128, width: 300, size: 10, weight: .bold, color: 0.56)
 
         presetSlugs = CodexPresets.resolve(models.map(\.slug))
         for (index, title) in ["Simple", "Medium", "Complex"].enumerated() {
             let subtitle = presetSlugs[index].flatMap { slug in models.first { $0.slug == slug }?.display_name } ?? "Unavailable"
-            let button = PresetButton(title: title, subtitle: subtitle, frame: NSRect(x: 28 + CGFloat(index) * 183, y: 150, width: 178, height: 77))
+            let button = PresetButton(title: title, subtitle: subtitle, frame: NSRect(x: 24 + CGFloat(index) * 158, y: 28, width: 151, height: 64))
             button.tag = index
             button.isEnabled = presetSlugs[index] != nil
             button.target = self
@@ -147,37 +143,47 @@ final class CodexLaunchDialog: NSObject, NSWindowDelegate {
             content.addSubview(button)
             presetButtons.append(button)
         }
-        label("SESSION", x: 28, y: 247, width: 150, size: 10, weight: .bold, color: 0.56)
-        label("MODEL", x: 310, y: 247, width: 150, size: 10, weight: .bold, color: 0.56)
-        actionControl.frame = NSRect(x: 28, y: 267, width: 260, height: 30)
+        label("SESSION", x: 24, y: 104, width: 150, size: 10, weight: .bold, color: 0.56)
+        label("MODEL", x: 268, y: 104, width: 150, size: 10, weight: .bold, color: 0.56)
+        actionControl.frame = NSRect(x: 24, y: 120, width: 225, height: 27)
         actionControl.selectedSegment = 0
         content.addSubview(actionControl)
-        modelPopup.frame = NSRect(x: 310, y: 267, width: 260, height: 30)
+        modelPopup.frame = NSRect(x: 268, y: 120, width: 228, height: 27)
         modelPopup.addItems(withTitles: models.map(\.display_name))
         modelPopup.target = self
         modelPopup.action = #selector(modelChanged)
         if let slug = presetSlugs[2], let i = models.firstIndex(where: { $0.slug == slug }) { modelPopup.selectItem(at: i) }
         content.addSubview(modelPopup)
-        label("REASONING EFFORT", x: 28, y: 317, width: 200, size: 10, weight: .bold, color: 0.56)
-        label("FAST MODE", x: 310, y: 317, width: 150, size: 10, weight: .bold, color: 0.56)
-        effortPopup.frame = NSRect(x: 28, y: 337, width: 260, height: 30)
+        label("REASONING EFFORT", x: 24, y: 156, width: 200, size: 10, weight: .bold, color: 0.56)
+        label("FAST MODE", x: 268, y: 156, width: 150, size: 10, weight: .bold, color: 0.56)
+        effortPopup.frame = NSRect(x: 24, y: 172, width: 225, height: 27)
         content.addSubview(effortPopup)
-        fast.frame = NSRect(x: 310, y: 338, width: 50, height: 26)
+        fast.frame = NSRect(x: 268, y: 172, width: 50, height: 26)
         fast.state = .on
         content.addSubview(fast)
-        label("Faster responses", x: 373, y: 341, width: 185, size: 12, color: 0.70)
         modelChanged()
         let cancelButton = NSButton(title: "Cancel", target: self, action: #selector(cancel))
         cancelButton.bezelStyle = .rounded
-        cancelButton.frame = NSRect(x: 361, y: 415, width: 85, height: 32)
+        cancelButton.frame = NSRect(x: 284, y: 218, width: 85, height: 29)
         cancelButton.keyEquivalent = "\u{1b}"
         content.addSubview(cancelButton)
         let openButton = NSButton(title: "Open session", target: self, action: #selector(openSession))
         openButton.bezelStyle = .rounded
         openButton.keyEquivalent = "\r"
-        openButton.frame = NSRect(x: 449, y: 415, width: 123, height: 32)
+        openButton.frame = NSRect(x: 373, y: 218, width: 123, height: 29)
         content.addSubview(openButton)
-        panel.center()
+        if let parent {
+            let frame = parent.frame
+            let panelSize = panel.frame.size
+            var origin = NSPoint(x: frame.midX - panelSize.width / 2, y: frame.midY - panelSize.height / 2)
+            if let visible = parent.screen?.visibleFrame {
+                origin.x = min(max(origin.x, visible.minX), max(visible.minX, visible.maxX - panelSize.width))
+                origin.y = min(max(origin.y, visible.minY), max(visible.minY, visible.maxY - panelSize.height))
+            }
+            panel.setFrameOrigin(origin)
+        } else {
+            panel.center()
+        }
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
         NSApp.runModal(for: panel)

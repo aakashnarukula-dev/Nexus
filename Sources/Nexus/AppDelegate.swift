@@ -196,7 +196,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
     }
 
     @objc func newCodexResumePane(_ sender: Any?) {
-        guard let selection = CodexLaunchDialog.choose() else { return }
+        guard let selection = CodexLaunchDialog.choose(parent: current?.window) else { return }
         addPane(assistant: .codex, command: PaneEnv.selectedCodexCommand(model: selection.model, effort: selection.effort, fast: selection.fast, resume: selection.resume))
     }
 

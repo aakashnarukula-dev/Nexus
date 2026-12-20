@@ -105,8 +105,8 @@ Both CLIs use your existing local login. If the selected CLI is missing, Nexus l
 with a message; install the CLI and run `claude` or `codex` there.
 
 ```
-git clone https://github.com/aakashnarukula-dev/nexus.git
-cd nexus
+git clone https://github.com/aakashnarukula-dev/Nexus.git
+cd Nexus
 scripts/bundle.sh          # builds (first time takes a few minutes, ~8 on a MacBook Air), installs /Applications/Nexus.app, pins it to the Dock
 open /Applications/Nexus.app
 ```
