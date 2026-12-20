@@ -100,7 +100,7 @@ final class CodexLaunchDialog: NSObject, NSWindowDelegate {
         let catalog = data.flatMap { try? JSONDecoder().decode(Catalog.self, from: $0) }
         let available = (catalog?.models ?? []).filter { $0.visibility == "list" && !$0.slug.isEmpty && !$0.supported_reasoning_levels.isEmpty }
         let levels = ["low", "medium", "high", "xhigh"].map { Model.Level(effort: $0) }
-        let fallback = [("gpt-6-luna", "GPT-6 Luna"), ("gpt-6.1-terra", "GPT-6.1 Terra"), ("gpt-6.2-sol", "GPT-6.2 Sol")].map {
+        let fallback = [("gpt-6-luna", "GPT-6 Luna"), ("gpt-6.1-terra", "GPT-6.1 Terra"), ("gpt-6.2-sol", "GPT-6.2 Sol"), ("gpt-6.3-astra", "GPT-6.3 Astra")].map {
             Model(slug: $0.0, display_name: $0.1, visibility: "list", supported_reasoning_levels: levels, default_reasoning_level: "high")
         }
         let dialog = CodexLaunchDialog(models: available.isEmpty ? fallback : available)
@@ -136,7 +136,7 @@ final class CodexLaunchDialog: NSObject, NSWindowDelegate {
     func windowShouldClose(_ sender: NSWindow) -> Bool { cancel(); return false }
 
     private func run(parent: NSWindow?) -> Selection? {
-        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 520, height: 228),
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 678, height: 228),
                             styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
         self.panel = panel
         panel.delegate = self
@@ -145,7 +145,7 @@ final class CodexLaunchDialog: NSObject, NSWindowDelegate {
         panel.isMovableByWindowBackground = true
         panel.backgroundColor = NSColor(white: 0.075, alpha: 1)
         panel.appearance = NSAppearance(named: .darkAqua)
-        let content = FlippedView(frame: NSRect(x: 0, y: 0, width: 520, height: 228))
+        let content = FlippedView(frame: NSRect(x: 0, y: 0, width: 678, height: 228))
         panel.contentView = content
         func label(_ text: String, x: CGFloat, y: CGFloat, width: CGFloat, size: CGFloat, weight: NSFont.Weight = .regular, color: CGFloat = 0.94) {
             let field = NSTextField(labelWithString: text)
@@ -156,7 +156,7 @@ final class CodexLaunchDialog: NSObject, NSWindowDelegate {
         }
 
         presetSlugs = CodexPresets.resolve(models.map(\.slug))
-        for (index, title) in ["Simple", "Medium", "Complex"].enumerated() {
+        for (index, title) in ["Easy", "Medium", "Hard", "Complex"].enumerated() {
             let subtitle = presetSlugs[index].flatMap { slug in models.first { $0.slug == slug }?.display_name } ?? "Unavailable"
             let button = PresetButton(title: title, subtitle: subtitle, frame: NSRect(x: 24 + CGFloat(index) * 158, y: 28, width: 151, height: 64))
             button.tag = index
@@ -187,7 +187,7 @@ final class CodexLaunchDialog: NSObject, NSWindowDelegate {
         content.addSubview(cancelButton)
         let openButton = SessionActionButton(title: "Open session", target: self, action: #selector(openSession), primary: true)
         openButton.keyEquivalent = "\r"
-        openButton.frame = NSRect(x: 170, y: 168, width: 326, height: 44)
+        openButton.frame = NSRect(x: 170, y: 168, width: 484, height: 44)
         content.addSubview(openButton)
         // NSWindow.center() places a standalone panel above the screen's midpoint.
         let screen = parent?.screen ?? NSScreen.main ?? panel.screen
