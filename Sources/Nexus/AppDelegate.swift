@@ -20,14 +20,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
         if DebugHooks.env["NEXUS_SNAPSHOT"] == nil {
             PermissionsDialog.showIfNeeded()
         }
-        startingUp = false
         zshDir = (try? ZshIntegration.write(to: paths.home.appendingPathComponent("zsh")).path) ?? ""
         if let saved = usesRealHome ? SessionState.load(paths) : nil, shouldReopen(saved) {
             saved.windows.forEach(reopen)
             controllers.first { $0.panes.contains(where: \.isPinned) }?.window?.makeKeyAndOrderFront(nil)
         } else {
             newWindow(nil)
+            // Cancelling setup must not replace the last workspace with an empty one.
+            guard !controllers.isEmpty else {
+                NSApp.terminate(nil)
+                return
+            }
         }
+        startingUp = false
         if usesRealHome {
             // Kept current all the time, so a force quit or crash still leaves it behind.
             let timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
@@ -52,7 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !startingUp, controllers.isEmpty { newWindow(nil) }
+        if !startingUp, controllers.isEmpty, NSApp.modalWindow == nil { newWindow(nil) }
         return true
     }
 
@@ -189,6 +194,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
 
     @objc func newWindow(_ sender: Any?) {
         guard let assistant = assistantForNewTerminal() else { return }
+        // A fresh Codex workspace uses the same chooser as ⇧⌘N, even for a remembered assistant.
+        if controllers.isEmpty, assistant == .codex, DebugHooks.env["NEXUS_SNAPSHOT"] == nil {
+            newCodexResumePane(sender)
+            return
+        }
         openWindow(assistant: assistant)
     }
 
@@ -248,7 +258,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
         let alert = NSAlert()
         alert.messageText = "Reopen your last terminals?"
         alert.informativeText = "\(n) saved assistant terminals from last time. Each resumes its saved conversation. Older Codex terminals without a saved conversation ID open the conversation picker."
-            + " Start Fresh opens one new terminal. You can still use claude --resume or codex resume later."
+            + " Start Fresh sets up a new terminal. You can still use claude --resume or codex resume later."
         alert.addButton(withTitle: "Reopen")
         alert.addButton(withTitle: "Start Fresh")
         return alert.runModal() == .alertFirstButtonReturn

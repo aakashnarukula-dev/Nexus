@@ -3,7 +3,7 @@
 A fast, pitch-black macOS app that groups up to six normal terminals in one window. Each
 terminal is exactly what Terminal.app gives you — your login shell started the same way, your
 environment, your `gh`/git/vercel logins — with Claude Code or OpenAI Codex (sign in with your ChatGPT account).
-On fresh launch, choose Claude Code or Codex (ChatGPT). The selected assistant starts at the first prompt. Ctrl-Z / `fg` work on it; quit Claude and you're in your shell.
+On a fresh launch, choose Claude Code or Codex (ChatGPT). If you use Codex, Nexus shows the session chooser before opening a terminal, even when Codex is your default assistant. Ctrl-Z / `fg` work on the assistant. Quit it to return to your shell.
 
 ![Four Claude terminals in one Nexus window, each header named after its task](docs/screenshots/four-terminals.png)
 
@@ -62,15 +62,16 @@ Closing the last window keeps Nexus running, like Terminal; click the Dock icon 
 
 **Reopening.** Nexus keeps a record of what is open (`~/Library/Application Support/Onyx/session.json`,
 updated every 2 s). After quitting or a crash, it can bring back the same windows, terminals and
-order. If there are no pins, Nexus asks before reopening the saved conversations. Each Claude
+order. If there are no pins, Nexus asks before reopening the saved conversations. **Reopen** restores them directly, skipping the Codex session chooser. Each Claude
 terminal returns to its conversation
 (`claude --dangerously-skip-permissions --resume <id>`, in the folder Claude ran in). Which conversation
 a terminal holds is read from Claude's own `~/.claude/sessions/<pid>.json`, so a Claude you
 started yourself, or one after `/clear`, is followed too. A conversation with no messages yet
-starts fresh, and if none had messages Nexus doesn't ask and just opens one terminal; programs other than Claude (dev servers, ssh) don't come back; a window you
-close on purpose doesn't come back.
+starts fresh. Other programs such as dev servers and SSH sessions don't come back. Windows you close on purpose stay closed.
 
-Fresh launches, `⌘N`, and `+` show an assistant picker. `⌘⇧N` opens the Codex chooser with **New conversation**, **Medium** (Terra), **High** reasoning effort, and **Fast mode** on. Simple selects Luna and Complex selects GPT-6.2 Sol. Each preset starts with High effort. The model menu also offers other available models. Choose **Resume** to open the Codex conversation picker.
+Fresh Codex launches, **Start Fresh**, and `⌘⇧N` use the same session chooser. The defaults are **New conversation**, **Medium** (Terra), **High** reasoning effort, and **Fast mode** on. Simple selects Luna and Complex selects GPT-6.2 Sol. Each preset starts with High effort. The model menu also offers other available models. Choose **Resume** to open the Codex conversation picker. Cancelling at startup leaves the saved workspace intact.
+
+By default, fresh launches, `⌘N`, and `+` ask which assistant to use.
 Choose **Shell > New Shell Terminal** for an empty prompt. Check
 **Use this assistant automatically next time** to skip the picker for future terminals.
 Turn **Shell > Ask When Opening a Terminal** back on to show it again.
@@ -81,7 +82,7 @@ New and restored assistant terminals start in **YOLO mode**. Codex uses
 `--dangerously-skip-permissions` (Bypass Permissions). Both can run commands and
 edit files with your macOS account’s access without asking for tool approval.
 Claude Code may ask you to accept Bypass Permissions on first use.
-Nexus starts and resumes Codex with GPT-6.2 Sol, High reasoning effort, and Fast speed.
+Codex terminals opened without the session chooser, including restored panes, use GPT-6.2 Sol, High reasoning effort, and Fast speed.
 
 Saved Codex panes reopen `codex resume <id> --dangerously-bypass-approvals-and-sandbox`
 in their saved folder, returning each pane to its own conversation, even when several panes
