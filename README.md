@@ -11,10 +11,7 @@ On a fresh launch, choose Claude Code or Codex (ChatGPT). If you use Codex, Nexu
 
 | Key | Action |
 |---|---|
-| `⌘N` / `+` | New terminal (the 7th opens a new window) |
-| `⌘⌥N` | New Claude terminal |
-| `⌘⌃N` | New Codex terminal (ChatGPT) |
-| `⌘⇧N` | Open the Codex session chooser |
+| `⌘N` | Open the Codex session chooser (the 7th terminal opens in a new window) |
 | `⌘W` | Close terminal (asks first if it holds a Claude conversation or something is working) |
 | `⌘K` | Clear |
 | `⌘C` / `⌘V` | Copy / paste |
@@ -69,16 +66,11 @@ a terminal holds is read from Claude's own `~/.claude/sessions/<pid>.json`, so a
 started yourself, or one after `/clear`, is followed too. A conversation with no messages yet
 starts fresh. Other programs such as dev servers and SSH sessions don't come back. Windows you close on purpose stay closed.
 
-Fresh Codex launches, **Start Fresh**, and `⌘⇧N` use the same session chooser. The defaults are **New conversation**, **Medium** (Terra), **High** reasoning effort, and **Fast mode** on. Simple selects Luna and Complex selects GPT-6.2 Sol. Each preset starts with High effort. The model menu also offers other available models. Choose **Resume** to open the Codex conversation picker. Cancelling at startup leaves the saved workspace intact.
+Press `⌘N`, click **+**, or choose **Shell > New Terminal…** to open the Codex session chooser. This is the same chooser you see when starting fresh with Codex. The defaults are **New conversation**, **Medium** (Terra), **High** reasoning effort, and **Fast mode** on. Simple selects Luna and Complex selects GPT-6.2 Sol. Each preset starts with High effort. The model menu also offers other available models. Choose **Resume** to open the Codex conversation picker. Cancelling at startup leaves the saved workspace intact.
 
 In the Codex chooser, **⌘W** or **Esc** cancels setup and leaves existing terminals open. **⌘Q** quits Nexus with the usual checks for running commands.
 
-By default, fresh launches, `⌘N`, and `+` ask which assistant to use.
-Choose **Shell > New Shell Terminal** for an empty prompt. Check
-**Use this assistant automatically next time** to skip the picker for future terminals.
-Turn **Shell > Ask When Opening a Terminal** back on to show it again.
-**Shell > Default Assistant > Claude / Codex (ChatGPT)** sets the assistant used when the picker is off. Use **Shell > New Claude Terminal** or
-**New Codex Terminal (ChatGPT)** to mix both in one window without changing the default.
+**Shell > Ask When Starting Fresh** and **Shell > Default Assistant** control which assistant starts a fresh workspace. `⌘N` always opens the Codex chooser. Use **Shell > New Claude Terminal** for Claude Code or **Shell > New Shell Terminal** for an empty prompt.
 New and restored assistant terminals start in **YOLO mode**. Codex uses
 `--dangerously-bypass-approvals-and-sandbox` (Full Access). Claude Code uses
 `--dangerously-skip-permissions` (Bypass Permissions). Both can run commands and

@@ -118,9 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
         controllers.first { $0.window?.isMainWindow == true } ?? controllers.last
     }
 
-    /// ⌘N: a new terminal in the current window, or a new window once it holds six.
     @objc func newClaudePane(_ sender: Any?) { addPane(assistant: .claude) }
-    @objc func newCodexPane(_ sender: Any?) { addPane(assistant: .codex) }
 
     @objc func chooseAssistant(_ sender: NSMenuItem) {
         guard Assistant.allCases.indices.contains(sender.tag) else { return }
@@ -140,8 +138,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
 
     private var choosingAssistant = false
 
-    /// Fresh terminals offer both assistants unless the user explicitly remembers a choice.
-    private func assistantForNewTerminal() -> Assistant? {
+    /// Starting a workspace respects the remembered assistant. ⌘N always uses the Codex chooser.
+    private func assistantForNewWindow() -> Assistant? {
         guard settings.askForAssistant else { return settings.assistant }
         // Existing scripted terminal tests stay noninteractive and never change preferences.
         if DebugHooks.env["NEXUS_SNAPSHOT"] != nil { return settings.assistant }
@@ -169,7 +167,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
 
     private func updateAssistantMenu() {
         NSApp.mainMenu?.item(withTitle: "Shell")?.submenu?
-            .item(withTitle: "Ask When Opening a Terminal")?.state = settings.askForAssistant ? .on : .off
+            .item(withTitle: "Ask When Starting Fresh")?.state = settings.askForAssistant ? .on : .off
         guard let menu = NSApp.mainMenu?.item(withTitle: "Shell")?.submenu?
             .item(withTitle: "Default Assistant")?.submenu else { return }
         for item in menu.items {
@@ -177,9 +175,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
         }
     }
 
+    /// ⌘N, the + button, and fresh Codex windows all use this chooser.
     @objc func newPane(_ sender: Any?) {
-        guard let assistant = assistantForNewTerminal() else { return }
-        addPane(assistant: assistant)
+        if DebugHooks.env["NEXUS_SNAPSHOT"] != nil {
+            addPane(assistant: .codex)
+            return
+        }
+        guard let selection = CodexLaunchDialog.choose(parent: current?.window) else { return }
+        addPane(assistant: .codex, command: PaneEnv.selectedCodexCommand(
+            model: selection.model, effort: selection.effort, fast: selection.fast, resume: selection.resume))
     }
 
     private func addPane(assistant: Assistant?, prefill: String? = nil, command: String? = nil) {
@@ -193,10 +197,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
     }
 
     @objc func newWindow(_ sender: Any?) {
-        guard let assistant = assistantForNewTerminal() else { return }
-        // A fresh Codex workspace uses the same chooser as ⇧⌘N, even for a remembered assistant.
-        if controllers.isEmpty, assistant == .codex, DebugHooks.env["NEXUS_SNAPSHOT"] == nil {
-            newCodexResumePane(sender)
+        guard let assistant = assistantForNewWindow() else { return }
+        if controllers.isEmpty, assistant == .codex {
+            newPane(sender)
             return
         }
         openWindow(assistant: assistant)
@@ -206,11 +209,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
 
     @objc func newShellPane(_ sender: Any?) {
         addPane(assistant: nil)
-    }
-
-    @objc func newCodexResumePane(_ sender: Any?) {
-        guard let selection = CodexLaunchDialog.choose(parent: current?.window) else { return }
-        addPane(assistant: .codex, command: PaneEnv.selectedCodexCommand(model: selection.model, effort: selection.effort, fast: selection.fast, resume: selection.resume))
     }
 
     private func openWindow(assistant: Assistant?, prefill: String? = nil, command: String? = nil) {

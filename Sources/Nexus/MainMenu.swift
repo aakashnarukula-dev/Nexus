@@ -16,18 +16,17 @@ enum MainMenu {
         app.addItem(withTitle: "Quit Nexus", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 
         let shell = submenu(main, "Shell")
-        shell.addItem(item("New Terminal", #selector(AppDelegate.newPane(_:)), "n"))
-        shell.addItem(item("New Claude Terminal", #selector(AppDelegate.newClaudePane(_:)), "n", [.command, .option]))
-        shell.addItem(item("New Codex Terminal (ChatGPT)", #selector(AppDelegate.newCodexPane(_:)), "n", [.command, .control]))
-        shell.addItem(item("Ask When Opening a Terminal", #selector(AppDelegate.toggleAssistantPicker(_:)), ""))
+        shell.addItem(item("New Terminal…", #selector(AppDelegate.newPane(_:)), "n"))
+        shell.addItem(item("New Claude Terminal", #selector(AppDelegate.newClaudePane(_:)), ""))
+        shell.addItem(item("New Shell Terminal", #selector(AppDelegate.newShellPane(_:)), ""))
+        shell.addItem(.separator())
+        shell.addItem(item("Ask When Starting Fresh", #selector(AppDelegate.toggleAssistantPicker(_:)), ""))
         let assistants = submenu(shell, "Default Assistant")
         for (index, assistant) in Assistant.allCases.enumerated() {
             let choice = item(assistant.title, #selector(AppDelegate.chooseAssistant(_:)), "")
             choice.tag = index
             assistants.addItem(choice)
         }
-        shell.addItem(item("New Codex Session…", #selector(AppDelegate.newCodexResumePane(_:)), "N", [.command, .shift]))
-        shell.addItem(item("New Shell Terminal", #selector(AppDelegate.newShellPane(_:)), ""))
         shell.addItem(.separator())
         shell.addItem(item("Close Terminal", #selector(AppDelegate.closePane(_:)), "w"))
 

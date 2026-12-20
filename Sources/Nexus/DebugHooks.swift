@@ -4,7 +4,7 @@ import NexusCore
 /// Test hooks, inert unless their env vars are set:
 /// - `NEXUS_PANE_COMMAND`: run this instead of Claude in every pane.
 /// - `NEXUS_SNAPSHOT=<dir>` + `NEXUS_SCRIPT="n n n w2 s"`: after launch run the steps
-///   (`n` new pane, `N` press ⌘⇧N, `p`/`P` wait 0.8 s/10 s, `t<i>` type $NEXUS_TYPE_<i> into pane i, `w<i>` close pane i of the last window, `s` snapshot every window to
+///   (`n` new pane, `N` check and press ⌘N, `p`/`P` wait 0.8 s/10 s, `t<i>` type $NEXUS_TYPE_<i> into pane i, `w<i>` close pane i of the last window, `s` snapshot every window to
 ///   `<dir>/<step>-<window>.png`), then quit.
 @MainActor
 enum DebugHooks {
@@ -22,20 +22,25 @@ enum DebugHooks {
             let step = steps[i]
             i += 1
             switch step.first {
-            case "n": app.newPane(nil)
+            case "n", "b": app.newPane(nil)
             case "N":
+                let bindings = NSApp.mainMenu?.item(withTitle: "Shell")?.submenu?.items.filter {
+                    $0.keyEquivalent.lowercased() == "n"
+                } ?? []
+                precondition(bindings.count == 1 && bindings[0].keyEquivalentModifierMask == .command
+                             && bindings[0].action == #selector(AppDelegate.newPane(_:)),
+                             "Only Command-N should open a new terminal")
                 if let event = NSEvent.keyEvent(with: .keyDown, location: .zero,
-                                               modifierFlags: [.command, .shift], timestamp: 0,
+                                               modifierFlags: [.command], timestamp: 0,
                                                windowNumber: app.windowControllers.last?.window?.windowNumber ?? 0,
-                                               context: nil, characters: "N", charactersIgnoringModifiers: "N",
+                                               context: nil, characters: "n", charactersIgnoringModifiers: "n",
                                                isARepeat: false, keyCode: 45) {
                     let handled = NSApp.mainMenu?.performKeyEquivalent(with: event) == true
-                    let shellOnly = app.windowControllers.last?.focused?.assistant == nil
+                    precondition(handled, "Command-N must invoke New Terminal")
                     let paneCounts = app.windowControllers.map { String($0.panes.count) }.joined(separator: ",")
-                    app.report(dir, "resume shortcut: handled=\(handled), shell=\(shellOnly), windows=\(app.windowControllers.count), panes=\(paneCounts)")
+                    app.report(dir, "Command-N: windows=\(app.windowControllers.count), panes=\(paneCounts)")
                 }
             case "a": app.newClaudePane(nil)
-            case "b": app.newCodexPane(nil)
             case "w": if let k = Int(step.dropFirst()) { app.closePane(at: k) }
             case "s": app.snapshot(to: dir, step: i)
             case "e": app.checkCodexSessions(dir)
