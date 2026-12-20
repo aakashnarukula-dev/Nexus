@@ -118,7 +118,7 @@ permissions (microphone for Claude's voice input, folders) across updates instea
 
 The install pins Nexus to the Dock once (it never adds a second icon); set `NEXUS_NO_DOCK=1` to skip that.
 
-On first launch, choose which permissions to give tools running in Nexus. Click **Done** to skip setup. Reopen the guide anytime from **Nexus > Permissions…**.
+On first launch, choose which permissions to give tools running in Nexus. Click **Done** to skip setup. Reopen the guide anytime from **Nexus > Permissions…**. With the guide focused, **⌘W** closes just the guide and **⌘Q** quits Nexus with the usual checks for active terminals.
 
 While the guide is open, Nexus rechecks access every second. A green checkmark shows access that Nexus can verify. Opening a settings page alone never adds a checkmark.
 

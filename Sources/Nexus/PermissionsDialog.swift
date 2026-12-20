@@ -27,6 +27,7 @@ final class PermissionsDialog: NSObject, NSWindowDelegate {
         dialog.run()
     }
 
+    private var quitRequested = false
     private let panel = NSPanel(contentRect: .zero,
                                 styleMask: [.titled, .closable, .fullSizeContentView, .nonactivatingPanel],
                                 backing: .buffered, defer: false)
@@ -38,7 +39,8 @@ final class PermissionsDialog: NSObject, NSWindowDelegate {
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
         panel.isMovableByWindowBackground = true
-        panel.becomesKeyOnlyIfNeeded = true
+        // Take keyboard focus on click without activating the terminal behind Settings.
+        panel.becomesKeyOnlyIfNeeded = false
         panel.hidesOnDeactivate = false
         panel.level = .floating
         panel.appearance = NSAppearance(named: .darkAqua)
@@ -61,9 +63,25 @@ final class PermissionsDialog: NSObject, NSWindowDelegate {
         NSApp.activate()
         panel.makeKeyAndOrderFront(nil)
         monitor.start()
+        // The modal loop disables the regular Close Terminal and Quit menu items.
+        // Handle only this panel's shortcuts, then unwind before asking Nexus to quit.
+        let shortcuts = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self, NSApp.modalWindow === panel, panel.isKeyWindow,
+                  event.modifierFlags.intersection([.command, .control, .option, .shift]) == .command
+            else { return event }
+            switch event.charactersIgnoringModifiers?.lowercased() {
+            case "w": break
+            case "q": quitRequested = true
+            default: return event
+            }
+            NSApp.stopModal()
+            return nil
+        }
         NSApp.runModal(for: panel)
+        if let shortcuts { NSEvent.removeMonitor(shortcuts) }
         monitor.stop()
         panel.orderOut(nil)
+        if quitRequested { NSApp.terminate(nil) }
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
