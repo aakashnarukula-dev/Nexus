@@ -70,7 +70,7 @@ started yourself, or one after `/clear`, is followed too. A conversation with no
 starts fresh, and if none had messages Nexus doesn't ask and just opens one terminal; programs other than Claude (dev servers, ssh) don't come back; a window you
 close on purpose doesn't come back.
 
-Fresh launches, `⌘N`, and `+` show an assistant picker. `⌘⇧N` opens a chooser for a new or resumed Codex conversation, model, reasoning effort, and Fast mode. Resuming opens the Codex conversation picker.
+Fresh launches, `⌘N`, and `+` show an assistant picker. `⌘⇧N` opens a chooser for a new or resumed Codex conversation, model, reasoning effort, and Fast mode. Simple selects Luna, Medium selects Terra, and Complex selects GPT-6.2 Sol; each preset starts with High effort. The model menu also offers other available models. Resuming opens the Codex conversation picker.
 Choose **Shell > New Shell Terminal** for an empty prompt. Check
 **Use this assistant automatically next time** to skip the picker for future terminals.
 Turn **Shell > Ask When Opening a Terminal** back on to show it again.
