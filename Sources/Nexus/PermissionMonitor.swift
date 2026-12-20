@@ -98,7 +98,7 @@ final class PermissionMonitor: ObservableObject {
     nonisolated private static func read(folders: Set<String>, targets: [(String, String)]) -> PermissionStatus {
         var result = PermissionStatus()
         result.control = AXIsProcessTrusted()
-        result.screen = CGPreflightScreenCaptureAccess()
+        result.screen = ScreenAccess.granted()
         result.disk = protectedFileAccessible()
         result.mic = switch AVCaptureDevice.authorizationStatus(for: .audio) {
         case .authorized: .granted
