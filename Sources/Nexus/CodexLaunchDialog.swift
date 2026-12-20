@@ -5,6 +5,31 @@ private final class FlippedView: NSView {
     override var isFlipped: Bool { true }
 }
 
+private final class SessionActionButton: NSButton {
+    private let primary: Bool
+
+    init(title: String, target: AnyObject, action: Selector, primary: Bool) {
+        self.primary = primary
+        super.init(frame: .zero)
+        self.target = target
+        self.action = action
+        isBordered = false
+        wantsLayer = true
+        layer?.cornerRadius = 8
+        attributedTitle = NSAttributedString(string: title, attributes: [
+            .font: NSFont.systemFont(ofSize: 13, weight: .semibold),
+            .foregroundColor: NSColor.white
+        ])
+        updateBackground()
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+    override var isHighlighted: Bool { didSet { updateBackground() } }
+    private func updateBackground() {
+        let base = primary ? NSColor.controlAccentColor : NSColor(white: 0.27, alpha: 1)
+        layer?.backgroundColor = (isHighlighted ? base.withAlphaComponent(0.7) : base).cgColor
+    }
+}
+
 private final class PresetButton: NSButton {
     private let titleLabel = NSTextField(labelWithString: "")
     private let subtitleLabel = NSTextField(labelWithString: "")
@@ -111,7 +136,7 @@ final class CodexLaunchDialog: NSObject, NSWindowDelegate {
     func windowShouldClose(_ sender: NSWindow) -> Bool { cancel(); return false }
 
     private func run(parent: NSWindow?) -> Selection? {
-        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 520, height: 210),
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 520, height: 228),
                             styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
         self.panel = panel
         panel.delegate = self
@@ -120,7 +145,7 @@ final class CodexLaunchDialog: NSObject, NSWindowDelegate {
         panel.isMovableByWindowBackground = true
         panel.backgroundColor = NSColor(white: 0.075, alpha: 1)
         panel.appearance = NSAppearance(named: .darkAqua)
-        let content = FlippedView(frame: NSRect(x: 0, y: 0, width: 520, height: 210))
+        let content = FlippedView(frame: NSRect(x: 0, y: 0, width: 520, height: 228))
         panel.contentView = content
         func label(_ text: String, x: CGFloat, y: CGFloat, width: CGFloat, size: CGFloat, weight: NSFont.Weight = .regular, color: CGFloat = 0.94) {
             let field = NSTextField(labelWithString: text)
@@ -156,15 +181,13 @@ final class CodexLaunchDialog: NSObject, NSWindowDelegate {
         fast.state = .on
         content.addSubview(fast)
         modelChanged()
-        let cancelButton = NSButton(title: "Cancel", target: self, action: #selector(cancel))
-        cancelButton.bezelStyle = .rounded
-        cancelButton.frame = NSRect(x: 24, y: 168, width: 138, height: 29)
+        let cancelButton = SessionActionButton(title: "Cancel", target: self, action: #selector(cancel), primary: false)
+        cancelButton.frame = NSRect(x: 24, y: 168, width: 138, height: 44)
         cancelButton.keyEquivalent = "\u{1b}"
         content.addSubview(cancelButton)
-        let openButton = NSButton(title: "Open session", target: self, action: #selector(openSession))
-        openButton.bezelStyle = .rounded
+        let openButton = SessionActionButton(title: "Open session", target: self, action: #selector(openSession), primary: true)
         openButton.keyEquivalent = "\r"
-        openButton.frame = NSRect(x: 170, y: 168, width: 326, height: 29)
+        openButton.frame = NSRect(x: 170, y: 168, width: 326, height: 44)
         content.addSubview(openButton)
         // NSWindow.center() places a standalone panel above the screen's midpoint.
         let screen = parent?.screen ?? NSScreen.main ?? panel.screen
