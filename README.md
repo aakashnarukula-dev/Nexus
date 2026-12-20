@@ -71,6 +71,8 @@ starts fresh. Other programs such as dev servers and SSH sessions don't come bac
 
 Fresh Codex launches, **Start Fresh**, and `⌘⇧N` use the same session chooser. The defaults are **New conversation**, **Medium** (Terra), **High** reasoning effort, and **Fast mode** on. Simple selects Luna and Complex selects GPT-6.2 Sol. Each preset starts with High effort. The model menu also offers other available models. Choose **Resume** to open the Codex conversation picker. Cancelling at startup leaves the saved workspace intact.
 
+In the Codex chooser, **⌘W** or **Esc** cancels setup and leaves existing terminals open. **⌘Q** quits Nexus with the usual checks for running commands.
+
 By default, fresh launches, `⌘N`, and `+` ask which assistant to use.
 Choose **Shell > New Shell Terminal** for an empty prompt. Check
 **Use this assistant automatically next time** to skip the picker for future terminals.

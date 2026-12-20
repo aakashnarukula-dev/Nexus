@@ -186,8 +186,7 @@ final class CodexLaunchDialog: NSObject, NSWindowDelegate {
         }
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
-        NSApp.runModal(for: panel)
-        panel.orderOut(nil)
+        panel.runModalWithShortcuts()
         guard accepted, models.indices.contains(modelPopup.indexOfSelectedItem),
               let effort = effortPopup.selectedItem?.representedObject as? String else { return nil }
         return Selection(model: models[modelPopup.indexOfSelectedItem].slug, effort: effort,
