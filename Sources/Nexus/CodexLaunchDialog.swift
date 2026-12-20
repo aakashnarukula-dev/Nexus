@@ -146,13 +146,13 @@ final class CodexLaunchDialog: NSObject, NSWindowDelegate {
         label("SESSION", x: 24, y: 104, width: 150, size: 10, weight: .bold, color: 0.56)
         label("MODEL", x: 268, y: 104, width: 150, size: 10, weight: .bold, color: 0.56)
         actionControl.frame = NSRect(x: 24, y: 120, width: 225, height: 27)
-        actionControl.selectedSegment = 0
+        actionControl.selectedSegment = 1 // New conversation
         content.addSubview(actionControl)
         modelPopup.frame = NSRect(x: 268, y: 120, width: 228, height: 27)
         modelPopup.addItems(withTitles: models.map(\.display_name))
         modelPopup.target = self
         modelPopup.action = #selector(modelChanged)
-        if let slug = presetSlugs[2], let i = models.firstIndex(where: { $0.slug == slug }) { modelPopup.selectItem(at: i) }
+        if let medium = presetSlugs[1], let i = models.firstIndex(where: { $0.slug == medium }) { modelPopup.selectItem(at: i) }
         content.addSubview(modelPopup)
         label("REASONING EFFORT", x: 24, y: 156, width: 200, size: 10, weight: .bold, color: 0.56)
         label("FAST MODE", x: 268, y: 156, width: 150, size: 10, weight: .bold, color: 0.56)
