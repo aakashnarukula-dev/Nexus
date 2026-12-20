@@ -118,7 +118,11 @@ permissions (microphone for Claude's voice input, folders) across updates instea
 
 The install pins Nexus to the Dock once (it never adds a second icon); set `NEXUS_NO_DOCK=1` to skip that.
 
-On first launch, Nexus explains permissions and offers an optional microphone request. Protected folders and automation prompts appear when needed. Reopen the chooser from **Nexus > Permissions…**.
+On first launch, choose which permissions to give tools running in Nexus. Click **Done** to skip setup, or return from **Nexus > Permissions…** at any time.
+
+- Open **Device Control and Data Access** (Accessibility on older Macs), **Screen & System Audio Recording**, or **Full Disk Access**. Drag the Nexus icon into the list or use **+** to select the installed app. Approve access in macOS only for features you use.
+- **Files & Folders** and **Automation** show requests made by tools, including requests to control a browser. Browser extensions and separate helper apps may need their own setup.
+- Choose **Request** beside **Microphone** for voice input. If macOS asks you to restart Nexus, finish active terminal work before quitting.
 
 Built on your Mac, so Gatekeeper doesn't block it. To update: `git pull && scripts/bundle.sh`
 (quit Nexus first). To uninstall: delete `/Applications/Nexus.app` and

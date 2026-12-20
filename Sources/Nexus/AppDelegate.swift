@@ -11,10 +11,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
     private let launchedAt = ProcessInfo.processInfo.systemUptime
     private let timing = ProcessInfo.processInfo.environment["NEXUS_TIMING"] != nil
 
+    private var startingUp = true
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = MainMenu.build()
         settings = Settings.load(paths)
         updateAssistantMenu()
+        if DebugHooks.env["NEXUS_SNAPSHOT"] == nil {
+            PermissionsDialog.showIfNeeded()
+        }
+        startingUp = false
         zshDir = (try? ZshIntegration.write(to: paths.home.appendingPathComponent("zsh")).path) ?? ""
         if let saved = usesRealHome ? SessionState.load(paths) : nil, shouldReopen(saved) {
             saved.windows.forEach(reopen)
@@ -37,9 +43,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
             object: nil
         )
         log("first pane")
-        if DebugHooks.env["NEXUS_SNAPSHOT"] == nil {
-            DispatchQueue.main.async { PermissionsDialog.showIfNeeded() }
-        }
         DebugHooks.runScriptIfAny(self)
     }
 
@@ -49,7 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if controllers.isEmpty { newWindow(nil) }
+        if !startingUp, controllers.isEmpty { newWindow(nil) }
         return true
     }
 
@@ -270,7 +273,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
     }
 
     func saveSession() {
-        guard usesRealHome, !terminating else { return }
+        guard usesRealHome, !startingUp, !terminating else { return }
         let windows = controllers.compactMap { c -> SessionState.Window? in
             guard let f = c.window?.frame, !c.panes.isEmpty else { return nil }
             return .init(frame: [f.minX, f.minY, f.width, f.height], panes: c.panes.map { $0.sessionPane(claude) },

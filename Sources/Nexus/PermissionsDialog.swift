@@ -1,36 +1,207 @@
 import AppKit
 import AVFoundation
+import SwiftUI
 
-/// Requests only permissions chosen by the user; macOS handles file and automation prompts on demand.
+/// Keep the source visible while System Settings is frontmost. Only the user
+/// can approve a permission, so opening a pane never counts as a grant.
 @MainActor
-enum PermissionsDialog {
-    static let shownKey = "permissionsIntroductionShown"
+final class PermissionsDialog: NSObject, NSWindowDelegate {
+    private static let shownKey = "privacyGuideShown"
+    private static var current: PermissionsDialog?
 
     static func showIfNeeded() {
         guard !UserDefaults.standard.bool(forKey: shownKey) else { return }
         show()
+        UserDefaults.standard.set(true, forKey: shownKey)
     }
 
     static func show() {
-        let microphone = NSButton(checkboxWithTitle: "Microphone — for voice input in terminal programs", target: nil, action: nil)
-        let stack = NSStackView(views: [microphone])
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.spacing = 9
-        stack.frame = NSRect(origin: .zero, size: stack.fittingSize)
-        let alert = NSAlert()
-        alert.window.appearance = NSAppearance(named: .darkAqua)
-        alert.messageText = "Nexus permissions"
-        alert.informativeText = "Choose any permissions to request now. macOS asks for access to protected folders or other apps when a terminal program needs it. You can change permissions in System Settings later."
-        alert.accessoryView = stack
-        alert.addButton(withTitle: "Continue")
-        alert.addButton(withTitle: "Not Now")
-        NSApp.activate(ignoringOtherApps: true)
-        let result = alert.runModal()
-        UserDefaults.standard.set(true, forKey: shownKey)
-        guard result == .alertFirstButtonReturn else { return }
-        if microphone.state == .on {
-            AVCaptureDevice.requestAccess(for: .audio) { _ in }
+        if let current {
+            current.panel.makeKeyAndOrderFront(nil)
+            return
         }
+        let dialog = PermissionsDialog()
+        current = dialog
+        defer { current = nil }
+        dialog.run()
+    }
+
+    private let panel = NSPanel(contentRect: .zero, styleMask: [.titled, .closable, .fullSizeContentView],
+                                backing: .buffered, defer: false)
+
+    private func run() {
+        let parent = NSApp.mainWindow
+        panel.delegate = self
+        panel.title = "Nexus permissions"
+        panel.titleVisibility = .hidden
+        panel.titlebarAppearsTransparent = true
+        panel.isMovableByWindowBackground = true
+        panel.hidesOnDeactivate = false
+        panel.level = .floating
+        panel.appearance = NSAppearance(named: .darkAqua)
+        panel.backgroundColor = Theme.hex(0x141414)
+        let host = NSHostingView(rootView: PermissionGuide(
+            prepareForSettings: { [weak self] in self?.moveAside() },
+            finish: { NSApp.stopModal() }
+        ))
+        panel.contentView = host
+        panel.setContentSize(host.fittingSize)
+        if let parent {
+            let rect = NSRect(x: parent.frame.midX - panel.frame.width / 2,
+                              y: parent.frame.midY - panel.frame.height / 2,
+                              width: panel.frame.width, height: panel.frame.height)
+            panel.setFrame(panel.constrainFrameRect(rect, to: parent.screen), display: false)
+        } else {
+            panel.center()
+        }
+        NSApp.activate()
+        panel.makeKeyAndOrderFront(nil)
+        NSApp.runModal(for: panel)
+        panel.orderOut(nil)
+    }
+
+    private func moveAside() {
+        guard let area = panel.screen?.visibleFrame else { return }
+        panel.setFrameOrigin(NSPoint(x: area.minX + 12, y: area.midY - panel.frame.height / 2))
+    }
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        NSApp.stopModal()
+        return false
+    }
+}
+
+/// Send the running .app as a Finder file URL, never just its icon bitmap.
+private struct AppDragIcon: NSViewRepresentable {
+    final class Source: NSImageView, NSDraggingSource {
+        override var mouseDownCanMoveWindow: Bool { false }
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        override func resetCursorRects() { addCursorRect(bounds, cursor: .openHand) }
+        override func mouseDown(with event: NSEvent) {}
+        override func mouseDragged(with event: NSEvent) {
+            guard let image else { return }
+            let item = NSDraggingItem(pasteboardWriter: Bundle.main.bundleURL as NSURL)
+            item.setDraggingFrame(bounds, contents: image)
+            beginDraggingSession(with: [item], event: event, source: self)
+        }
+        func draggingSession(_ session: NSDraggingSession,
+                             sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
+            context == .outsideApplication ? .copy : []
+        }
+    }
+
+    func makeNSView(context: Context) -> Source {
+        let view = Source()
+        view.image = NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath)
+        view.imageScaling = .scaleProportionallyUpOrDown
+        view.setAccessibilityLabel("Drag Nexus into System Settings")
+        view.toolTip = Bundle.main.bundlePath
+        return view
+    }
+
+    func updateNSView(_ nsView: Source, context: Context) {}
+}
+
+private struct PermissionGuide: View {
+    let prepareForSettings: () -> Void
+    let finish: () -> Void
+    @State private var mic = AVCaptureDevice.authorizationStatus(for: .audio)
+    @State private var requesting = false
+    @State private var failedToOpen = false
+
+    private var controlName: String {
+        if #available(macOS 27, *) { return "Device Control and Data Access" }
+        return "Accessibility"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 15) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Nexus permissions").font(.system(size: 21, weight: .semibold))
+                Text("Choose what tools running in Nexus can access. All permissions are optional.")
+                    .foregroundStyle(.secondary).font(.callout)
+            }
+            VStack(spacing: 0) {
+                HStack(spacing: 12) {
+                    AppDragIcon().frame(width: 56, height: 56)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Drag Nexus into Settings").font(.headline)
+                        Text("Open a list below, then drag this icon into it or use + to add Nexus. Turn on the switch to approve.")
+                            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(12).background(Color(nsColor: Theme.accent).opacity(0.09))
+                row("cursorarrow.click.2", controlName, "Read and control other apps, including browsers.", "Accessibility")
+                Divider()
+                row("rectangle.dashed.badge.record", "Screen & System Audio Recording",
+                    "Capture visible windows, browser tabs and Mac audio.", "ScreenCapture")
+                Divider()
+                row("internaldrive", "Full Disk Access", "Read protected data, including mail and messages.", "AllFiles")
+            }
+            .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 12))
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Requested when used").font(.headline)
+                VStack(spacing: 0) {
+                    row("folder", "Files & Folders", "Review folders after a tool requests access.", "FilesAndFolders")
+                    Divider()
+                    row("globe", "Automation", "Review browser and app control after the first request.", "Automation")
+                    Divider()
+                    row("mic", "Microphone", "Use voice input in terminal tools.", "Microphone")
+                }
+                .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 12))
+            }
+            if failedToOpen {
+                Text("Open System Settings → Privacy & Security to review access.").foregroundStyle(.orange)
+            }
+            HStack {
+                Button("Show in Finder") {
+                    prepareForSettings()
+                    NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
+                }
+                .buttonStyle(.link)
+                Spacer()
+                Button("Done", action: finish).keyboardShortcut(.defaultAction).frame(minWidth: 72)
+            }
+        }
+        .padding(.horizontal, 20).padding(.top, 32).padding(.bottom, 18)
+        .frame(width: 482)
+        .preferredColorScheme(.dark)
+        .onExitCommand(perform: finish)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            mic = AVCaptureDevice.authorizationStatus(for: .audio)
+        }
+    }
+
+    private func row(_ symbol: String, _ name: String, _ detail: String, _ anchor: String) -> some View {
+        let ask = anchor == "Microphone" && mic == .notDetermined
+        return HStack(spacing: 10) {
+            Image(systemName: symbol).font(.system(size: 16)).foregroundStyle(Color(nsColor: Theme.accent))
+                .frame(width: 22).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).font(.system(size: 13, weight: .medium))
+                Text(detail).font(.system(size: 11.5)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 2)
+            Button(ask ? "Request" : "Open") {
+                if ask {
+                    requesting = true
+                    Task { @MainActor in
+                        _ = await AVCaptureDevice.requestAccess(for: .audio)
+                        mic = AVCaptureDevice.authorizationStatus(for: .audio)
+                        requesting = false
+                    }
+                } else {
+                    prepareForSettings()
+                    let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_\(anchor)")!
+                    failedToOpen = !NSWorkspace.shared.open(url)
+                }
+            }
+            .disabled(ask && requesting)
+            .accessibilityLabel(ask ? "Request microphone access" : "Open \(name)")
+        }
+        .padding(.horizontal, 12).padding(.vertical, 9)
     }
 }
