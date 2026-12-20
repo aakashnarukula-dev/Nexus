@@ -4,6 +4,7 @@ import NexusCore
 final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelegate {
     let paths = NexusPaths()
     var settings = Settings()
+    private var settingsWindow: SettingsWindow?
     private var controllers: [WindowController] = []
     var windowControllers: [WindowController] { controllers }
     private let shell = PaneEnv.loginShell()
@@ -119,13 +120,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
 
     @objc func chooseAssistant(_ sender: NSMenuItem) {
         guard Assistant.allCases.indices.contains(sender.tag) else { return }
-        settings.assistant = Assistant.allCases[sender.tag]
-        if usesRealHome { try? settings.save(paths) }
-        updateAssistantMenu()
+        setAssistant(Assistant.allCases[sender.tag], ask: settings.askForAssistant)
     }
 
     @objc func toggleAssistantPicker(_ sender: Any?) {
-        settings.askForAssistant.toggle()
+        setAssistant(settings.assistant, ask: !settings.askForAssistant)
+    }
+
+    private func setAssistant(_ assistant: Assistant, ask: Bool) {
+        settings.assistant = assistant
+        settings.askForAssistant = ask
         if usesRealHome { try? settings.save(paths) }
         updateAssistantMenu()
     }
@@ -155,14 +159,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
         case .alertSecondButtonReturn: assistant = .codex
         default: return nil
         }
-        settings.assistant = assistant
-        settings.askForAssistant = alert.suppressionButton?.state != .on
-        if usesRealHome { try? settings.save(paths) }
-        updateAssistantMenu()
+        setAssistant(assistant, ask: alert.suppressionButton?.state != .on)
         return assistant
     }
 
+    @objc func showSettings(_ sender: Any?) {
+        if settingsWindow == nil {
+            settingsWindow = SettingsWindow { [weak self] assistant, ask in
+                self?.setAssistant(assistant, ask: ask)
+            }
+        }
+        settingsWindow?.update(settings)
+        settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
     private func updateAssistantMenu() {
+        settingsWindow?.update(settings)
         NSApp.mainMenu?.item(withTitle: "Shell")?.submenu?
             .item(withTitle: "Ask When Opening a Terminal")?.state = settings.askForAssistant ? .on : .off
         guard let menu = NSApp.mainMenu?.item(withTitle: "Shell")?.submenu?
@@ -474,7 +486,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
 
     // MARK: Menu actions
 
-    @objc func closePane(_ sender: Any?) { current?.closePane(sender) }
+    @objc func closePane(_ sender: Any?) {
+        if let settingsWindow, settingsWindow.isKeyWindow {
+            settingsWindow.performClose(sender)
+            return
+        }
+        current?.closePane(sender)
+    }
 
     @objc func clearPane(_ sender: Any?) { current?.clearPane(sender) }
 

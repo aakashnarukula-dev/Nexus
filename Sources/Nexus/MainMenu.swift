@@ -7,6 +7,8 @@ enum MainMenu {
 
         let app = submenu(main, "Nexus")
         app.addItem(withTitle: "About Nexus", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        app.addItem(.separator())
+        app.addItem(item("Settings…", #selector(AppDelegate.showSettings(_:)), ","))
         app.addItem(item("Permissions…", #selector(AppDelegate.showPermissions(_:)), ""))
         app.addItem(.separator())
         app.addItem(withTitle: "Hide Nexus", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")

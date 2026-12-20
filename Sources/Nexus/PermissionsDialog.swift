@@ -1,6 +1,7 @@
 import AppKit
 import AVFoundation
 import SwiftUI
+import NexusCore
 
 /// Keep the source visible while System Settings is frontmost. Only the user
 /// can approve a permission, so opening a pane never counts as a grant.
@@ -40,7 +41,9 @@ final class PermissionsDialog: NSObject, NSWindowDelegate {
         panel.level = .floating
         panel.appearance = NSAppearance(named: .darkAqua)
         panel.backgroundColor = Theme.hex(0x141414)
+        let monitor = PermissionMonitor()
         let host = NSHostingView(rootView: PermissionGuide(
+            monitor: monitor,
             prepareForSettings: { [weak self] in self?.moveAside() },
             finish: { NSApp.stopModal() }
         ))
@@ -56,7 +59,9 @@ final class PermissionsDialog: NSObject, NSWindowDelegate {
         }
         NSApp.activate()
         panel.makeKeyAndOrderFront(nil)
+        monitor.start()
         NSApp.runModal(for: panel)
+        monitor.stop()
         panel.orderOut(nil)
     }
 
@@ -103,9 +108,9 @@ private struct AppDragIcon: NSViewRepresentable {
 }
 
 private struct PermissionGuide: View {
+    @ObservedObject var monitor: PermissionMonitor
     let prepareForSettings: () -> Void
     let finish: () -> Void
-    @State private var mic = AVCaptureDevice.authorizationStatus(for: .audio)
     @State private var requesting = false
     @State private var failedToOpen = false
 
@@ -132,23 +137,23 @@ private struct PermissionGuide: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12).background(Color(nsColor: Theme.accent).opacity(0.09))
-                row("cursorarrow.click.2", controlName, "Read and control other apps, including browsers.", "Accessibility")
+                row("cursorarrow.click.2", controlName, "Read and control other apps, including browsers.", .control)
                 Divider()
                 row("rectangle.dashed.badge.record", "Screen & System Audio Recording",
-                    "Capture visible windows, browser tabs and Mac audio.", "ScreenCapture")
+                    "Capture visible windows, browser tabs and Mac audio.", .screen)
                 Divider()
-                row("internaldrive", "Full Disk Access", "Read protected data, including mail and messages.", "AllFiles")
+                row("internaldrive", "Full Disk Access", "Read protected data, including mail and messages.", .disk)
             }
             .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 12))
             .clipShape(RoundedRectangle(cornerRadius: 12))
             VStack(alignment: .leading, spacing: 6) {
                 Text("Requested when used").font(.headline)
                 VStack(spacing: 0) {
-                    row("folder", "Files & Folders", "Review folders after a tool requests access.", "FilesAndFolders")
+                    row("folder", "Files & Folders", "Choose a folder to check. macOS may ask for access.", .files)
                     Divider()
-                    row("globe", "Automation", "Review browser and app control after the first request.", "Automation")
+                    row("globe", "Automation", "Checks running browsers, Finder and System Events.", .automation)
                     Divider()
-                    row("mic", "Microphone", "Use voice input in terminal tools.", "Microphone")
+                    row("mic", "Microphone", "Use voice input in terminal tools.", .microphone)
                 }
                 .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 12))
             }
@@ -166,36 +171,52 @@ private struct PermissionGuide: View {
             }
         }
         .padding(.horizontal, 20).padding(.top, 32).padding(.bottom, 18)
-        .frame(width: 482)
+        .frame(width: 500)
         .preferredColorScheme(.dark)
         .onExitCommand(perform: finish)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            mic = AVCaptureDevice.authorizationStatus(for: .audio)
+            monitor.refresh()
         }
     }
 
-    private func row(_ symbol: String, _ name: String, _ detail: String, _ anchor: String) -> some View {
-        let ask = anchor == "Microphone" && mic == .notDetermined
+    private func row(_ symbol: String, _ name: String, _ detail: String, _ permission: Permission) -> some View {
+        let ask = permission == .microphone && monitor.status.mic == .unrequested
+        let scope = monitor.status.scope(permission)
         return HStack(spacing: 10) {
             Image(systemName: symbol).font(.system(size: 16)).foregroundStyle(Color(nsColor: Theme.accent))
                 .frame(width: 22).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).font(.system(size: 13, weight: .medium))
-                Text(detail).font(.system(size: 11.5)).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                Text(scope ?? detail).font(.system(size: 11.5)).foregroundStyle(.secondary)
+                    .lineLimit(2).help(scope ?? detail)
             }
             Spacer(minLength: 2)
+            if monitor.status.granted(permission) {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 16)).foregroundStyle(Color(nsColor: Theme.dotWorking))
+                    .accessibilityLabel("\(name), granted")
+                    .help(scope ?? "Access granted")
+            }
+            if permission == .files && monitor.status.disk != true {
+                Menu("Check") {
+                    ForEach(["Desktop", "Documents", "Downloads"], id: \.self) { folder in
+                        Button(folder) { monitor.checkFolder(folder) }
+                    }
+                }
+                .fixedSize().disabled(monitor.checking != nil)
+                .accessibilityLabel("Check folder access")
+            }
             Button(ask ? "Request" : "Open") {
                 if ask {
                     requesting = true
                     Task { @MainActor in
                         _ = await AVCaptureDevice.requestAccess(for: .audio)
-                        mic = AVCaptureDevice.authorizationStatus(for: .audio)
+                        monitor.refresh()
                         requesting = false
                     }
                 } else {
                     prepareForSettings()
-                    let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_\(anchor)")!
+                    let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_\(permission.rawValue)")!
                     failedToOpen = !NSWorkspace.shared.open(url)
                 }
             }
