@@ -27,7 +27,8 @@ final class PermissionsDialog: NSObject, NSWindowDelegate {
         dialog.run()
     }
 
-    private let panel = NSPanel(contentRect: .zero, styleMask: [.titled, .closable, .fullSizeContentView],
+    private let panel = NSPanel(contentRect: .zero,
+                                styleMask: [.titled, .closable, .fullSizeContentView, .nonactivatingPanel],
                                 backing: .buffered, defer: false)
 
     private func run() {
@@ -37,6 +38,7 @@ final class PermissionsDialog: NSObject, NSWindowDelegate {
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
         panel.isMovableByWindowBackground = true
+        panel.becomesKeyOnlyIfNeeded = true
         panel.hidesOnDeactivate = false
         panel.level = .floating
         panel.appearance = NSAppearance(named: .darkAqua)
@@ -79,14 +81,20 @@ final class PermissionsDialog: NSObject, NSWindowDelegate {
 /// Send the running .app as a Finder file URL, never just its icon bitmap.
 private struct AppDragIcon: NSViewRepresentable {
     final class Source: NSImageView, NSDraggingSource {
+        private var dragStarted = false
+
         override var mouseDownCanMoveWindow: Bool { false }
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        // Keep System Settings in front while dragging from an inactive Nexus.
+        override func shouldDelayWindowOrdering(for event: NSEvent) -> Bool { true }
         override func resetCursorRects() { addCursorRect(bounds, cursor: .openHand) }
-        override func mouseDown(with event: NSEvent) {}
+        override func mouseDown(with event: NSEvent) { dragStarted = false }
         override func mouseDragged(with event: NSEvent) {
-            guard let image else { return }
+            guard !dragStarted, let image else { return }
+            dragStarted = true
             let item = NSDraggingItem(pasteboardWriter: Bundle.main.bundleURL as NSURL)
             item.setDraggingFrame(bounds, contents: image)
+            NSApp.preventWindowOrdering()
             beginDraggingSession(with: [item], event: event, source: self)
         }
         func draggingSession(_ session: NSDraggingSession,
