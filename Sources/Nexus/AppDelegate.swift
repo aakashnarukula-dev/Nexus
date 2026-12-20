@@ -183,7 +183,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
         }
         guard let selection = CodexLaunchDialog.choose(parent: current?.window) else { return }
         addPane(assistant: .codex, command: PaneEnv.selectedCodexCommand(
-            model: selection.model, effort: selection.effort, fast: selection.fast, resume: selection.resume))
+            model: selection.model, effort: selection.effort, fast: selection.fast, resume: false))
     }
 
     private func addPane(assistant: Assistant?, prefill: String? = nil, command: String? = nil) {

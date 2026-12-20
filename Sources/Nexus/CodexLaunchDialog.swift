@@ -46,7 +46,6 @@ final class CodexLaunchDialog: NSObject, NSWindowDelegate {
         let model: String
         let effort: String
         let fast: Bool
-        let resume: Bool
     }
     struct Catalog: Decodable { let models: [Model] }
     struct Model: Decodable {
@@ -61,7 +60,6 @@ final class CodexLaunchDialog: NSObject, NSWindowDelegate {
     private let models: [Model]
     private let modelPopup = NSPopUpButton()
     private let effortPopup = NSPopUpButton()
-    private let actionControl = NSSegmentedControl(labels: ["Resume", "New conversation"], trackingMode: .selectOne, target: nil, action: nil)
     private let fast = NSSwitch()
     private var presetButtons: [PresetButton] = []
     private var presetSlugs: [String?] = []
@@ -113,7 +111,7 @@ final class CodexLaunchDialog: NSObject, NSWindowDelegate {
     func windowShouldClose(_ sender: NSWindow) -> Bool { cancel(); return false }
 
     private func run(parent: NSWindow?) -> Selection? {
-        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 520, height: 260),
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 520, height: 210),
                             styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
         self.panel = panel
         panel.delegate = self
@@ -122,7 +120,7 @@ final class CodexLaunchDialog: NSObject, NSWindowDelegate {
         panel.isMovableByWindowBackground = true
         panel.backgroundColor = NSColor(white: 0.075, alpha: 1)
         panel.appearance = NSAppearance(named: .darkAqua)
-        let content = FlippedView(frame: NSRect(x: 0, y: 0, width: 520, height: 260))
+        let content = FlippedView(frame: NSRect(x: 0, y: 0, width: 520, height: 210))
         panel.contentView = content
         func label(_ text: String, x: CGFloat, y: CGFloat, width: CGFloat, size: CGFloat, weight: NSFont.Weight = .regular, color: CGFloat = 0.94) {
             let field = NSTextField(labelWithString: text)
@@ -143,34 +141,30 @@ final class CodexLaunchDialog: NSObject, NSWindowDelegate {
             content.addSubview(button)
             presetButtons.append(button)
         }
-        label("SESSION", x: 24, y: 104, width: 150, size: 10, weight: .bold, color: 0.56)
-        label("MODEL", x: 268, y: 104, width: 150, size: 10, weight: .bold, color: 0.56)
-        actionControl.frame = NSRect(x: 24, y: 120, width: 225, height: 27)
-        actionControl.selectedSegment = 1 // New conversation
-        content.addSubview(actionControl)
-        modelPopup.frame = NSRect(x: 268, y: 120, width: 228, height: 27)
+        label("MODEL", x: 24, y: 104, width: 190, size: 10, weight: .bold, color: 0.56)
+        modelPopup.frame = NSRect(x: 24, y: 120, width: 190, height: 27)
         modelPopup.addItems(withTitles: models.map(\.display_name))
         modelPopup.target = self
         modelPopup.action = #selector(modelChanged)
         if let medium = presetSlugs[1], let i = models.firstIndex(where: { $0.slug == medium }) { modelPopup.selectItem(at: i) }
         content.addSubview(modelPopup)
-        label("REASONING EFFORT", x: 24, y: 156, width: 200, size: 10, weight: .bold, color: 0.56)
-        label("FAST MODE", x: 268, y: 156, width: 150, size: 10, weight: .bold, color: 0.56)
-        effortPopup.frame = NSRect(x: 24, y: 172, width: 225, height: 27)
+        label("REASONING EFFORT", x: 226, y: 104, width: 150, size: 10, weight: .bold, color: 0.56)
+        label("FAST MODE", x: 386, y: 104, width: 110, size: 10, weight: .bold, color: 0.56)
+        effortPopup.frame = NSRect(x: 226, y: 120, width: 148, height: 27)
         content.addSubview(effortPopup)
-        fast.frame = NSRect(x: 268, y: 172, width: 50, height: 26)
+        fast.frame = NSRect(x: 386, y: 120, width: 50, height: 26)
         fast.state = .on
         content.addSubview(fast)
         modelChanged()
         let cancelButton = NSButton(title: "Cancel", target: self, action: #selector(cancel))
         cancelButton.bezelStyle = .rounded
-        cancelButton.frame = NSRect(x: 284, y: 218, width: 85, height: 29)
+        cancelButton.frame = NSRect(x: 284, y: 168, width: 85, height: 29)
         cancelButton.keyEquivalent = "\u{1b}"
         content.addSubview(cancelButton)
         let openButton = NSButton(title: "Open session", target: self, action: #selector(openSession))
         openButton.bezelStyle = .rounded
         openButton.keyEquivalent = "\r"
-        openButton.frame = NSRect(x: 373, y: 218, width: 123, height: 29)
+        openButton.frame = NSRect(x: 373, y: 168, width: 123, height: 29)
         content.addSubview(openButton)
         // NSWindow.center() places a standalone panel above the screen's midpoint.
         let screen = parent?.screen ?? NSScreen.main ?? panel.screen
@@ -189,6 +183,6 @@ final class CodexLaunchDialog: NSObject, NSWindowDelegate {
         guard accepted, models.indices.contains(modelPopup.indexOfSelectedItem),
               let effort = effortPopup.selectedItem?.representedObject as? String else { return nil }
         return Selection(model: models[modelPopup.indexOfSelectedItem].slug, effort: effort,
-                         fast: fast.state == .on, resume: actionControl.selectedSegment == 0)
+                         fast: fast.state == .on)
     }
 }

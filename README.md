@@ -67,7 +67,7 @@ a terminal holds is read from Claude's own `~/.claude/sessions/<pid>.json`, so a
 started yourself, or one after `/clear`, is followed too. A conversation with no messages yet
 starts fresh. Other programs such as dev servers and SSH sessions don't come back. Windows you close on purpose stay closed.
 
-Press `⌘N`, click **+**, or choose **Shell > New Terminal…** to open the Codex session chooser. This is the same chooser you see when starting fresh with Codex. The defaults are **New conversation**, **Medium** (Terra), **High** reasoning effort, and **Fast mode** on. Simple selects Luna and Complex selects GPT-6.2 Sol. Each preset starts with High effort. The model menu also offers other available models. Choose **Resume** to open the Codex conversation picker. Cancelling at startup leaves the saved workspace intact.
+Press `⌘N`, click **+**, or choose **Shell > New Terminal…** to open the Codex session chooser. This is the same chooser you see when starting fresh with Codex. It opens a new conversation with **Medium** (Terra), **High** reasoning effort, and **Fast mode** on by default. Simple selects Luna and Complex selects GPT-6.2 Sol. Each preset starts with High effort. The model menu also offers other available models. Cancelling at startup leaves the saved workspace intact.
 
 In the Codex chooser, **⌘W** or **Esc** cancels setup and leaves existing terminals open. **⌘Q** quits Nexus with the usual checks for running commands.
 
