@@ -14,7 +14,7 @@
     <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSPrincipalClass</key><string>NSApplication</string>
-    <key>NSAppleEventsUsageDescription</key><string>Programs you run in Nexus terminals want to control other apps.</string>
+    <key>NSAppleEventsUsageDescription</key><string>Tools running in Nexus can use Automation to control this app and access its data.</string>
     <key>NSDesktopFolderUsageDescription</key><string>Programs you run in Nexus terminals want to access your Desktop folder.</string>
     <key>NSDocumentsFolderUsageDescription</key><string>Programs you run in Nexus terminals want to access your Documents folder.</string>
     <key>NSDownloadsFolderUsageDescription</key><string>Programs you run in Nexus terminals want to access your Downloads folder.</string>

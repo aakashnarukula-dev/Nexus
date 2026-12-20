@@ -119,7 +119,7 @@ private struct PermissionGuide: View {
     @ObservedObject var monitor: PermissionMonitor
     let prepareForSettings: () -> Void
     let finish: () -> Void
-    @State private var requesting = false
+    @State private var requestingMic = false
     @State private var failedToOpen = false
 
     private var controlName: String {
@@ -139,7 +139,7 @@ private struct PermissionGuide: View {
                     AppDragIcon().frame(width: 56, height: 56)
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Drag Nexus into Settings").font(.headline)
-                        Text("Open a list below, then drag this icon into it or use + to add Nexus. Turn on the switch to approve.")
+                        Text("For \(controlName) or Full Disk Access, drag this icon into the list or use + to add Nexus.")
                             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -155,11 +155,11 @@ private struct PermissionGuide: View {
             .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 12))
             .clipShape(RoundedRectangle(cornerRadius: 12))
             VStack(alignment: .leading, spacing: 6) {
-                Text("Requested when used").font(.headline)
+                Text("Other permissions").font(.headline)
                 VStack(spacing: 0) {
                     row("folder", "Files & Folders", "Choose a folder to check. macOS may ask for access.", .files)
                     Divider()
-                    row("globe", "Automation", "Checks running browsers, Finder and System Events.", .automation)
+                    row("globe", "Automation", "Choose a running browser or app to control.", .automation)
                     Divider()
                     row("mic", "Microphone", "Use voice input in terminal tools.", .microphone)
                 }
@@ -188,15 +188,19 @@ private struct PermissionGuide: View {
     }
 
     private func row(_ symbol: String, _ name: String, _ detail: String, _ permission: Permission) -> some View {
-        let ask = permission == .microphone && monitor.status.mic == .unrequested
         let scope = monitor.status.scope(permission)
         return HStack(spacing: 10) {
             Image(systemName: symbol).font(.system(size: 16)).foregroundStyle(Color(nsColor: Theme.accent))
                 .frame(width: 22).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).font(.system(size: 13, weight: .medium))
-                Text(scope ?? detail).font(.system(size: 11.5)).foregroundStyle(.secondary)
-                    .lineLimit(2).help(scope ?? detail)
+                if let review = monitor.needsReview[permission] {
+                    Button(reviewLabel(review)) { openSettings(permission) }
+                        .buttonStyle(.link).font(.system(size: 11.5))
+                } else {
+                    Text(scope ?? detail).font(.system(size: 11.5)).foregroundStyle(.secondary)
+                        .lineLimit(2).help(scope ?? detail)
+                }
             }
             Spacer(minLength: 2)
             if monitor.status.granted(permission) {
@@ -214,23 +218,71 @@ private struct PermissionGuide: View {
                 .fixedSize().disabled(monitor.checking != nil)
                 .accessibilityLabel("Check folder access")
             }
-            Button(ask ? "Request" : "Open") {
-                if ask {
-                    requesting = true
-                    Task { @MainActor in
-                        _ = await AVCaptureDevice.requestAccess(for: .audio)
-                        monitor.refresh()
-                        requesting = false
-                    }
-                } else {
-                    prepareForSettings()
-                    let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_\(permission.rawValue)")!
-                    failedToOpen = !NSWorkspace.shared.open(url)
-                }
-            }
-            .disabled(ask && requesting)
-            .accessibilityLabel(ask ? "Request microphone access" : "Open \(name)")
+            action(for: permission, name: name)
         }
         .padding(.horizontal, 12).padding(.vertical, 9)
+    }
+
+    private func reviewLabel(_ request: PermissionRequest) -> String {
+        switch request {
+        case .screen: "Review screen access in Settings"
+        case .automation(let target): "Review \(target.name) in Settings"
+        }
+    }
+
+    private func openSettings(_ permission: Permission) {
+        prepareForSettings()
+        let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_\(permission.rawValue)")!
+        failedToOpen = !NSWorkspace.shared.open(url)
+    }
+
+    @ViewBuilder private func action(for permission: Permission, name: String) -> some View {
+        let busy = requestingMic || monitor.requesting != nil
+        switch permission {
+        case .screen where !monitor.status.screen:
+            Button("Request") {
+                prepareForSettings()
+                monitor.request(.screen)
+            }
+            .disabled(busy)
+            .accessibilityLabel("Request screen and system audio recording access")
+        case .automation:
+            Menu("Request") {
+                if monitor.status.targets.isEmpty {
+                    Text("Open a browser or Finder first")
+                }
+                ForEach(monitor.status.targets) { target in
+                    Button {
+                        prepareForSettings()
+                        monitor.request(.automation(target))
+                    } label: {
+                        if target.authorized {
+                            Label(target.name, systemImage: "checkmark")
+                        } else {
+                            Text(target.name)
+                        }
+                    }
+                    .disabled(target.authorized)
+                }
+                Divider()
+                Button("Automation Settings…") { openSettings(.automation) }
+            }
+            .fixedSize().disabled(busy)
+            .accessibilityLabel("Request automation access")
+        case .microphone where monitor.status.mic == .unrequested:
+            Button("Request") {
+                requestingMic = true
+                Task { @MainActor in
+                    _ = await AVCaptureDevice.requestAccess(for: .audio)
+                    monitor.refresh()
+                    requestingMic = false
+                }
+            }
+            .disabled(busy)
+            .accessibilityLabel("Request microphone access")
+        default:
+            Button(permission == .screen ? "Manage" : "Open") { openSettings(permission) }
+                .accessibilityLabel("Open \(name)")
+        }
     }
 }

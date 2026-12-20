@@ -14,19 +14,39 @@ struct PermissionStatusTests {
     @Test func scopedGrantsNameOnlyVerifiedTargets() {
         var status = PermissionStatus()
         status.folders = ["Documents"]
-        status.apps = ["Safari"]
+        status.targets = [AutomationTarget(id: "com.apple.Safari", name: "Safari", authorized: true)]
         #expect(status.granted(.files))
         #expect(status.scope(.files) == "Verified for Documents")
         #expect(status.granted(.automation))
         #expect(status.scope(.automation) == "Verified for Safari")
         #expect(!status.granted(.control))
         #expect(!status.granted(.disk))
-        status.apps = []
+        status.targets = []
         status.folders = []
         #expect(!status.granted(.automation))
         #expect(!status.granted(.files))
         #expect(status.scope(.automation) == nil)
         #expect(status.scope(.files) == nil)
+    }
+
+    @Test func requestsAreSpecificToTheSelectedAppAndLiveGrants() {
+        var status = PermissionStatus()
+        let chrome = AutomationTarget(id: "com.google.Chrome", name: "Chrome", authorized: false)
+        let safari = AutomationTarget(id: "com.apple.Safari", name: "Safari", authorized: true)
+        status.targets = [chrome, safari]
+        #expect(status.granted(.automation))
+        #expect(status.scope(.automation) == "Verified for Safari")
+        #expect(!status.allows(.automation(chrome)))
+        #expect(status.allows(.automation(safari)))
+        #expect(!status.allows(.screen))
+        status.screen = true
+        status.targets = [AutomationTarget(id: chrome.id, name: chrome.name, authorized: true)]
+        #expect(status.allows(.screen))
+        #expect(status.allows(.automation(chrome)))
+        #expect(!status.allows(.automation(safari)))
+        status.targets = [chrome]
+        #expect(!status.granted(.automation))
+        #expect(!status.allows(.automation(chrome)))
     }
 
     @Test func fullDiskAccessCoversFoldersUntilRevoked() {
@@ -35,7 +55,7 @@ struct PermissionStatusTests {
         status.screen = true
         status.disk = true
         status.mic = .granted
-        status.apps = ["Finder"]
+        status.targets = [AutomationTarget(id: "com.apple.finder", name: "Finder", authorized: true)]
         #expect(Permission.allCases.allSatisfy { status.granted($0) })
         #expect(status.scope(.files) == "Covered by Full Disk Access")
         status.disk = false

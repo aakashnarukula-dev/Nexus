@@ -122,10 +122,11 @@ On first launch, choose which permissions to give tools running in Nexus. Click 
 
 While the guide is open, Nexus rechecks access every second. A green checkmark shows access that Nexus can verify. Opening a settings page alone never adds a checkmark.
 
-- Open **Device Control and Data Access** (Accessibility on older Macs), **Screen & System Audio Recording**, or **Full Disk Access**. Drag the Nexus icon into the list or use **+** to select the installed app. Approve access in macOS only for features you use.
+- Open **Device Control and Data Access** (Accessibility on older Macs) or **Full Disk Access**. Drag the Nexus icon into the list or use **+** to select the installed app. Approve access in macOS only for features you use.
+- Choose **Request** beside **Screen & System Audio Recording** to ask macOS for access. This does not start a recording. If macOS has already recorded a decision, follow the link to review access in System Settings. Once granted, **Manage** opens that page.
 - **Full Disk Access** is an estimate based on opening protected Time Machine settings without reading their contents. If that check is unavailable, confirm access in System Settings.
 - Under **Files & Folders**, choose **Check** to verify Desktop, Documents or Downloads. macOS may ask for permission. Nexus rechecks folders you selected during this run when you reopen the guide. Full Disk Access also covers these folders.
-- **Automation** names verified running browsers, Finder and System Events. Each target has its own permission. Browser extensions and separate helper apps may need their own setup.
+- For **Automation**, choose **Request**, then select a running browser, Finder or System Events. Open the target app first if it is missing. macOS handles each app separately. Use **Automation Settings…** in the same menu to review past decisions. Browser extensions and separate helpers may need their own setup.
 - Choose **Request** beside **Microphone** for voice input. If macOS asks you to restart Nexus, finish active terminal work before quitting.
 
 Built on your Mac, so Gatekeeper doesn't block it. To update: `git pull && scripts/bundle.sh`

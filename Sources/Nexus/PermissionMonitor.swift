@@ -8,6 +8,8 @@ import NexusCore
 final class PermissionMonitor: ObservableObject {
     @Published private(set) var status = PermissionStatus()
     @Published private(set) var checking: String?
+    @Published private(set) var requesting: PermissionRequest?
+    @Published private(set) var needsReview: [Permission: PermissionRequest] = [:]
     // Remember what to recheck when reopening the guide, never a cached grant.
     private static var monitoredFolders: Set<String> = []
     private var timer: Timer?
@@ -39,16 +41,40 @@ final class PermissionMonitor: ObservableObject {
         refresh()
     }
 
+    // Only explicit user actions may prompt. Apple Events can block until
+    // the user responds, so keep them off the main thread and the modal loop.
+    func request(_ request: PermissionRequest) {
+        guard timer != nil, requesting == nil, !status.allows(request) else { return }
+        requesting = request
+        needsReview[request.permission] = nil
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let granted = switch request {
+            case .screen: CGRequestScreenCaptureAccess()
+            case .automation(let target): Self.automationAllowed(target.id, prompt: true)
+            }
+            RunLoop.main.perform(inModes: [.modalPanel, .default]) {
+                MainActor.assumeIsolated {
+                    guard let self, self.timer != nil else { return }
+                    self.requesting = nil
+                    if !granted { self.needsReview[request.permission] = request }
+                    self.refresh()
+                }
+            }
+        }
+    }
+
     func refresh() {
-        guard timer != nil, !inFlight else { return }
+        guard timer != nil, !inFlight, requesting == nil else { return }
         inFlight = true
         let folders = Self.monitoredFolders
+        var seen = Set<String>()
         let targets = NSWorkspace.shared.runningApplications.compactMap { app -> (String, String)? in
             guard let id = app.bundleIdentifier,
+                  seen.insert(id).inserted,
                   browserIDs.contains(id) || id == "com.apple.finder" || id == "com.apple.systemevents"
             else { return nil }
             return (id, app.localizedName ?? id)
-        }
+        }.sorted { $0.1.localizedCaseInsensitiveCompare($1.1) == .orderedAscending }
         DispatchQueue.global(qos: .utility).async { [weak self] in
             let next = Self.read(folders: folders, targets: targets)
             RunLoop.main.perform(inModes: [.modalPanel, .default]) {
@@ -61,6 +87,9 @@ final class PermissionMonitor: ObservableObject {
                     }
                     if self.checking != nil { self.checking = nil }
                     if self.status != next { self.status = next }
+                    for (permission, request) in self.needsReview where next.allows(request) {
+                        self.needsReview[permission] = nil
+                    }
                 }
             }
         }
@@ -77,13 +106,16 @@ final class PermissionMonitor: ObservableObject {
         default: .unavailable
         }
         result.folders = folders.filter(canOpenFolder).sorted()
-        let apps = targets.compactMap { id, name -> String? in
-            let target = NSAppleEventDescriptor(bundleIdentifier: id)
-            let wildcard = AEEventClass(typeWildCard)
-            return AEDeterminePermissionToAutomateTarget(target.aeDesc, wildcard, wildcard, false) == noErr ? name : nil
+        result.targets = targets.map { id, name in
+            AutomationTarget(id: id, name: name, authorized: automationAllowed(id, prompt: false))
         }
-        result.apps = Set(apps).sorted()
         return result
+    }
+
+    nonisolated private static func automationAllowed(_ id: String, prompt: Bool) -> Bool {
+        let target = NSAppleEventDescriptor(bundleIdentifier: id)
+        let wildcard = AEEventClass(typeWildCard)
+        return AEDeterminePermissionToAutomateTarget(target.aeDesc, wildcard, wildcard, prompt) == noErr
     }
 
     // macOS has no public Full Disk Access flag. Test protected system metadata
