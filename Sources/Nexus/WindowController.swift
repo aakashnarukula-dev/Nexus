@@ -29,7 +29,7 @@ final class TopBar: NSView {
 }
 
 @MainActor protocol WindowControllerDelegate: AnyObject {
-    func makePane(for controller: WindowController, restoring: SessionState.Pane?, assistant: Assistant?, prefill: String?) -> PaneView
+    func makePane(for controller: WindowController, restoring: SessionState.Pane?, assistant: Assistant?, prefill: String?, command: String?) -> PaneView
     func windowControllerDidClose(_ controller: WindowController)
     func saveSession()
     func movePane(_ pane: PaneView, from source: WindowController, toScreenPoint point: NSPoint)
@@ -454,9 +454,9 @@ final class WindowController: NSWindowController, NSWindowDelegate, PaneViewDele
     // MARK: Panes
 
     /// Adds a terminal in the next default slot. Restoration supplies its saved order.
-    func addPane(restoring: SessionState.Pane? = nil, assistant: Assistant?, prefill: String? = nil, at index: Int? = nil) {
+    func addPane(restoring: SessionState.Pane? = nil, assistant: Assistant?, prefill: String? = nil, command: String? = nil, at index: Int? = nil) {
         guard canAddPane, let host else { return }
-        let pane = host.makePane(for: self, restoring: restoring, assistant: assistant, prefill: prefill)
+        let pane = host.makePane(for: self, restoring: restoring, assistant: assistant, prefill: prefill, command: command)
         pane.delegate = self
         let insertion = GridLayout.addingPane(to: grid.columnCounts)
         panes.insert(pane, at: index ?? (showsTabs ? panes.count : insertion.index))

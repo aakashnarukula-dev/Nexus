@@ -3,6 +3,19 @@ import Testing
 @testable import NexusCore
 
 struct PaneEnvTests {
+    @Test func chosenCodexLaunchUsesEachSelection() {
+        let resumed = PaneEnv.selectedCodexCommand(model: "model-one", effort: "high", fast: true, resume: true)
+        #expect(resumed.hasPrefix("codex resume "))
+        #expect(resumed.contains("--model 'model-one'"))
+        #expect(resumed.contains("model_reasoning_effort=\"high\""))
+        #expect(resumed.contains("service_tier=\"fast\""))
+        let fresh = PaneEnv.selectedCodexCommand(model: "model-two", effort: "low", fast: false, resume: false)
+        #expect(fresh.hasPrefix("codex --"))
+        #expect(fresh.contains("--model 'model-two'"))
+        #expect(fresh.contains("model_reasoning_effort=\"low\""))
+        #expect(fresh.contains("service_tier=\"default\""))
+    }
+
     @Test func addsTerminalVars() {
         let env = PaneEnv.build(base: ["PATH": "/usr/bin", "HOME": "/h"], locale: nil)
         #expect(env["TERM"] == "xterm-256color")

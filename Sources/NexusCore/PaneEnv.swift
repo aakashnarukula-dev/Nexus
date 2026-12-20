@@ -20,6 +20,15 @@ public enum PaneEnv {
         return command
     }
 
+    /// A launch selected in the Codex dialog, independent of the global Codex config.
+    public static func selectedCodexCommand(model: String, effort: String, fast: Bool, resume: Bool) -> String {
+        func quote(_ value: String) -> String {
+            "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
+        }
+        let tier = fast ? "fast" : "default"
+        return "codex\(resume ? " resume" : "") --dangerously-bypass-approvals-and-sandbox -c 'tui.terminal_title=[\"session-id\",\"thread-name\"]' --model \(quote(model)) -c \(quote("model_reasoning_effort=\"\(effort)\"")) -c 'service_tier=\"\(tier)\"'"
+    }
+
     /// Variables other terminals (or a Claude session) set to describe themselves. Passing them on
     /// would make tools in the pane think they run inside that terminal.
     static func isLauncherVar(_ k: String) -> Bool {

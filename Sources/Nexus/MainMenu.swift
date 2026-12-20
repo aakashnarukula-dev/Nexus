@@ -7,6 +7,7 @@ enum MainMenu {
 
         let app = submenu(main, "Nexus")
         app.addItem(withTitle: "About Nexus", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        app.addItem(item("Permissions…", #selector(AppDelegate.showPermissions(_:)), ""))
         app.addItem(.separator())
         app.addItem(withTitle: "Hide Nexus", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         app.addItem(item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]))
@@ -24,7 +25,7 @@ enum MainMenu {
             choice.tag = index
             assistants.addItem(choice)
         }
-        shell.addItem(item("New Codex Resume Terminal", #selector(AppDelegate.newCodexResumePane(_:)), "N", [.command, .shift]))
+        shell.addItem(item("New Codex Session…", #selector(AppDelegate.newCodexResumePane(_:)), "N", [.command, .shift]))
         shell.addItem(item("New Shell Terminal", #selector(AppDelegate.newShellPane(_:)), ""))
         shell.addItem(.separator())
         shell.addItem(item("Close Terminal", #selector(AppDelegate.closePane(_:)), "w"))

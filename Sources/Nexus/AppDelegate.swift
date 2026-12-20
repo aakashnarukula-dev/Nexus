@@ -37,6 +37,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
             object: nil
         )
         log("first pane")
+        if DebugHooks.env["NEXUS_SNAPSHOT"] == nil {
+            DispatchQueue.main.async { PermissionsDialog.showIfNeeded() }
+        }
         DebugHooks.runScriptIfAny(self)
     }
 
@@ -171,12 +174,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
         addPane(assistant: assistant)
     }
 
-    private func addPane(assistant: Assistant?, prefill: String? = nil) {
+    private func addPane(assistant: Assistant?, prefill: String? = nil, command: String? = nil) {
         let t0 = ProcessInfo.processInfo.systemUptime
         if let c = current, c.canAddPane {
-            c.addPane(assistant: assistant, prefill: prefill)
+            c.addPane(assistant: assistant, prefill: prefill, command: command)
         } else {
-            openWindow(assistant: assistant, prefill: prefill)
+            openWindow(assistant: assistant, prefill: prefill, command: command)
         }
         log(String(format: "new pane %.1f ms", (ProcessInfo.processInfo.systemUptime - t0) * 1000))
     }
@@ -186,15 +189,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
         openWindow(assistant: assistant)
     }
 
+    @objc func showPermissions(_ sender: Any?) { PermissionsDialog.show() }
+
     @objc func newShellPane(_ sender: Any?) {
         addPane(assistant: nil)
     }
 
     @objc func newCodexResumePane(_ sender: Any?) {
-        addPane(assistant: nil, prefill: "codex resume")
+        guard let selection = CodexLaunchDialog.choose() else { return }
+        addPane(assistant: .codex, command: PaneEnv.selectedCodexCommand(model: selection.model, effort: selection.effort, fast: selection.fast, resume: selection.resume))
     }
 
-    private func openWindow(assistant: Assistant?, prefill: String? = nil) {
+    private func openWindow(assistant: Assistant?, prefill: String? = nil, command: String? = nil) {
         let showsTabs = current?.showsTabs == true
         let frame: NSRect
         if let last = current?.window?.frame {
@@ -205,7 +211,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
         let c = WindowController(owner: self, frame: frame)
         controllers.append(c)
         c.showWindow(nil)
-        c.addPane(assistant: assistant, prefill: prefill)
+        c.addPane(assistant: assistant, prefill: prefill, command: command)
         if showsTabs { c.setTabsVisible(true) }
     }
 
@@ -278,11 +284,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
         }
     }
 
-    func makePane(for controller: WindowController, restoring: SessionState.Pane?, assistant: Assistant?, prefill: String?) -> PaneView {
+    func makePane(for controller: WindowController, restoring: SessionState.Pane?, assistant: Assistant?, prefill: String?, command override: String?) -> PaneView {
         var cwd = FileManager.default.fileExists(atPath: developerDir) ? developerDir : NSHomeDirectory()
         // nil explicitly means a plain shell, including when restoring a saved pane.
         let selected: Assistant? = restoring != nil ? restoring?.assistant : assistant
-        var command = selected?.command ?? ""
+        var command = override ?? selected?.command ?? ""
         var resuming: SessionState.Pane?
         if let restoring {
             var isDir: ObjCBool = false
