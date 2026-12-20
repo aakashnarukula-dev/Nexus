@@ -158,13 +158,13 @@ final class CodexLaunchDialog: NSObject, NSWindowDelegate {
         modelChanged()
         let cancelButton = NSButton(title: "Cancel", target: self, action: #selector(cancel))
         cancelButton.bezelStyle = .rounded
-        cancelButton.frame = NSRect(x: 284, y: 168, width: 85, height: 29)
+        cancelButton.frame = NSRect(x: 24, y: 168, width: 138, height: 29)
         cancelButton.keyEquivalent = "\u{1b}"
         content.addSubview(cancelButton)
         let openButton = NSButton(title: "Open session", target: self, action: #selector(openSession))
         openButton.bezelStyle = .rounded
         openButton.keyEquivalent = "\r"
-        openButton.frame = NSRect(x: 373, y: 168, width: 123, height: 29)
+        openButton.frame = NSRect(x: 170, y: 168, width: 326, height: 29)
         content.addSubview(openButton)
         // NSWindow.center() places a standalone panel above the screen's midpoint.
         let screen = parent?.screen ?? NSScreen.main ?? panel.screen
