@@ -23,11 +23,13 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN/Nexus" "$APP/Contents/MacOS/"
 cp Resources/Info.plist "$APP/Contents/"
 
-# Icon: render once, then build every size iconutil wants.
+# macOS puts a second white tile behind the 16/32 px bitmaps in System
+# Settings. Let it scale the 64 px representation for these small slots.
 ICONSET=build/Nexus.iconset
 rm -rf "$ICONSET"; mkdir -p "$ICONSET"
 swift scripts/make-icon.swift build/icon-1024.png
-for s in 16 32 128 256 512; do
+sips -z 64 64 build/icon-1024.png --out "$ICONSET/icon_32x32@2x.png" >/dev/null
+for s in 128 256 512; do
   sips -z $s $s build/icon-1024.png --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
   sips -z $((s * 2)) $((s * 2)) build/icon-1024.png --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
 done
