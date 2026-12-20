@@ -51,7 +51,7 @@ final class PermissionMonitor: ObservableObject {
 
     // Only explicit user actions may prompt. Apple Events can block until
     // the user responds, so keep them off the main thread and the modal loop.
-    func request(_ request: PermissionRequest) {
+    func request(_ request: PermissionRequest, onDenied: (@MainActor () -> Void)? = nil) {
         guard timer != nil, requesting == nil, !status.allows(request) else { return }
         requesting = request
         needsReview[request.permission] = nil
@@ -64,7 +64,10 @@ final class PermissionMonitor: ObservableObject {
                 MainActor.assumeIsolated {
                     guard let self, self.timer != nil else { return }
                     self.requesting = nil
-                    if !granted { self.needsReview[request.permission] = request }
+                    if !granted {
+                        self.needsReview[request.permission] = request
+                        onDenied?()
+                    }
                     self.refresh()
                 }
             }

@@ -233,11 +233,15 @@ private struct PermissionGuide: View {
         let busy = requestingMic || monitor.requesting != nil
         switch permission {
         case .screen where !monitor.status.screen:
-            Button("Request") {
-                monitor.request(.screen)
+            Button(monitor.needsReview[.screen] == nil ? "Request" : "Open") {
+                if monitor.needsReview[.screen] != nil {
+                    openSettings(.screen)
+                } else {
+                    monitor.request(.screen) { openSettings(.screen) }
+                }
             }
             .disabled(busy)
-            .accessibilityLabel("Request screen and system audio recording access")
+            .accessibilityLabel("Request or open screen and system audio recording access")
         case .automation:
             Menu("Request") {
                 if monitor.status.targets.isEmpty {
