@@ -1,5 +1,5 @@
 import AppKit
-import ApplicationServices
+@preconcurrency import ApplicationServices
 import AVFoundation
 import NexusCore
 
@@ -39,6 +39,14 @@ final class PermissionMonitor: ObservableObject {
         checking = name
         Self.monitoredFolders.insert(name)
         refresh()
+    }
+
+    // Opening the settings URL alone does not register a removed app. Ask on
+    // every explicit Open, even after a previous grant. macOS prompts only
+    // when untrusted. The normal, silent poll verifies any change in trust.
+    func requestControl() {
+        let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+        _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
     }
 
     // Only explicit user actions may prompt. Apple Events can block until

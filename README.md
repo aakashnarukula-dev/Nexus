@@ -122,7 +122,8 @@ On first launch, choose which permissions to give tools running in Nexus. Click 
 
 While the guide is open, Nexus rechecks access every second. A green checkmark shows access that Nexus can verify. Opening a settings page alone never adds a checkmark.
 
-- Open **Device Control and Data Access** (Accessibility on older Macs) or **Full Disk Access**. Drag the Nexus icon into the list or use **+** to select the installed app. Approve access in macOS only for features you use.
+- **Open** beside **Device Control and Data Access** (Accessibility on older Macs) asks macOS to list Nexus again if you removed it. You decide whether to enable access. The guide stays where you placed it.
+- If Nexus is missing from that list or **Full Disk Access**, drag the Nexus icon into the list or use **+** to select the installed app.
 - Choose **Request** beside **Screen & System Audio Recording** to ask macOS for access. This does not start a recording. If macOS has already recorded a decision, follow the link to review access in System Settings. While the guide is open, a short-lived Nexus process checks the permission each second. This lets the checkmark update without restarting Nexus. If an already-running tool still needs a restart to use the permission, save its work first. Once granted, **Manage** opens that page.
 - **Full Disk Access** is an estimate based on opening protected Time Machine settings without reading their contents. If that check is unavailable, confirm access in System Settings.
 - Under **Files & Folders**, choose **Check** to verify Desktop, Documents or Downloads. macOS may ask for permission. Nexus rechecks folders you selected during this run when you reopen the guide. Full Disk Access also covers these folders.

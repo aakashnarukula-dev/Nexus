@@ -46,7 +46,6 @@ final class PermissionsDialog: NSObject, NSWindowDelegate {
         let monitor = PermissionMonitor()
         let host = NSHostingView(rootView: PermissionGuide(
             monitor: monitor,
-            prepareForSettings: { [weak self] in self?.moveAside() },
             finish: { NSApp.stopModal() }
         ))
         panel.contentView = host
@@ -65,11 +64,6 @@ final class PermissionsDialog: NSObject, NSWindowDelegate {
         NSApp.runModal(for: panel)
         monitor.stop()
         panel.orderOut(nil)
-    }
-
-    private func moveAside() {
-        guard let area = panel.screen?.visibleFrame else { return }
-        panel.setFrameOrigin(NSPoint(x: area.minX + 12, y: area.midY - panel.frame.height / 2))
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
@@ -117,7 +111,6 @@ private struct AppDragIcon: NSViewRepresentable {
 
 private struct PermissionGuide: View {
     @ObservedObject var monitor: PermissionMonitor
-    let prepareForSettings: () -> Void
     let finish: () -> Void
     @State private var requestingMic = false
     @State private var failedToOpen = false
@@ -139,7 +132,7 @@ private struct PermissionGuide: View {
                     AppDragIcon().frame(width: 56, height: 56)
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Drag Nexus into Settings").font(.headline)
-                        Text("For \(controlName) or Full Disk Access, drag this icon into the list or use + to add Nexus.")
+                        Text("If Nexus is missing from \(controlName) or Full Disk Access, drag this icon into the list or use +.")
                             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -170,7 +163,6 @@ private struct PermissionGuide: View {
             }
             HStack {
                 Button("Show in Finder") {
-                    prepareForSettings()
                     NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
                 }
                 .buttonStyle(.link)
@@ -231,7 +223,9 @@ private struct PermissionGuide: View {
     }
 
     private func openSettings(_ permission: Permission) {
-        prepareForSettings()
+        if permission == .control {
+            monitor.requestControl()
+        }
         let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_\(permission.rawValue)")!
         failedToOpen = !NSWorkspace.shared.open(url)
     }
@@ -241,7 +235,6 @@ private struct PermissionGuide: View {
         switch permission {
         case .screen where !monitor.status.screen:
             Button("Request") {
-                prepareForSettings()
                 monitor.request(.screen)
             }
             .disabled(busy)
@@ -253,7 +246,6 @@ private struct PermissionGuide: View {
                 }
                 ForEach(monitor.status.targets) { target in
                     Button {
-                        prepareForSettings()
                         monitor.request(.automation(target))
                     } label: {
                         if target.authorized {
