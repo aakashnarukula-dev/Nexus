@@ -4,7 +4,6 @@ import NexusCore
 final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelegate {
     let paths = NexusPaths()
     var settings = Settings()
-    private var settingsWindow: SettingsWindow?
     private var controllers: [WindowController] = []
     var windowControllers: [WindowController] { controllers }
     private let shell = PaneEnv.loginShell()
@@ -163,18 +162,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
         return assistant
     }
 
-    @objc func showSettings(_ sender: Any?) {
-        if settingsWindow == nil {
-            settingsWindow = SettingsWindow { [weak self] assistant, ask in
-                self?.setAssistant(assistant, ask: ask)
-            }
-        }
-        settingsWindow?.update(settings)
-        settingsWindow?.makeKeyAndOrderFront(nil)
-    }
-
     private func updateAssistantMenu() {
-        settingsWindow?.update(settings)
         NSApp.mainMenu?.item(withTitle: "Shell")?.submenu?
             .item(withTitle: "Ask When Opening a Terminal")?.state = settings.askForAssistant ? .on : .off
         guard let menu = NSApp.mainMenu?.item(withTitle: "Shell")?.submenu?
@@ -486,13 +474,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
 
     // MARK: Menu actions
 
-    @objc func closePane(_ sender: Any?) {
-        if let settingsWindow, settingsWindow.isKeyWindow {
-            settingsWindow.performClose(sender)
-            return
-        }
-        current?.closePane(sender)
-    }
+    @objc func closePane(_ sender: Any?) { current?.closePane(sender) }
 
     @objc func clearPane(_ sender: Any?) { current?.clearPane(sender) }
 
