@@ -172,17 +172,16 @@ final class CodexLaunchDialog: NSObject, NSWindowDelegate {
         openButton.keyEquivalent = "\r"
         openButton.frame = NSRect(x: 373, y: 218, width: 123, height: 29)
         content.addSubview(openButton)
-        if let parent {
-            let frame = parent.frame
+        // NSWindow.center() places a standalone panel above the screen's midpoint.
+        let screen = parent?.screen ?? NSScreen.main ?? panel.screen
+        if let frame = parent?.frame ?? screen?.frame {
             let panelSize = panel.frame.size
             var origin = NSPoint(x: frame.midX - panelSize.width / 2, y: frame.midY - panelSize.height / 2)
-            if let visible = parent.screen?.visibleFrame {
+            if let visible = screen?.visibleFrame {
                 origin.x = min(max(origin.x, visible.minX), max(visible.minX, visible.maxX - panelSize.width))
                 origin.y = min(max(origin.y, visible.minY), max(visible.minY, visible.maxY - panelSize.height))
             }
             panel.setFrameOrigin(origin)
-        } else {
-            panel.center()
         }
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)

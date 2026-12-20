@@ -4,7 +4,7 @@ import NexusCore
 /// Test hooks, inert unless their env vars are set:
 /// - `NEXUS_PANE_COMMAND`: run this instead of Claude in every pane.
 /// - `NEXUS_SNAPSHOT=<dir>` + `NEXUS_SCRIPT="n n n w2 s"`: after launch run the steps
-///   (`n` new pane, `N` check and press ⌘N, `p`/`P` wait 0.8 s/10 s, `t<i>` type $NEXUS_TYPE_<i> into pane i, `w<i>` close pane i of the last window, `s` snapshot every window to
+///   (`n` new pane, `N` press ⌘N, `S` press ⌘⇧N, `p`/`P` wait 0.8 s/10 s, `t<i>` type $NEXUS_TYPE_<i> into pane i, `w<i>` close pane i of the last window, `s` snapshot every window to
 ///   `<dir>/<step>-<window>.png`), then quit.
 @MainActor
 enum DebugHooks {
@@ -23,22 +23,31 @@ enum DebugHooks {
             i += 1
             switch step.first {
             case "n", "b": app.newPane(nil)
-            case "N":
+            case "N", "S":
+                let shell = step == "S"
+                let key = shell ? "N" : "n"
+                let shortcut = shell ? "Command-Shift-N" : "Command-N"
+                let modifiers: NSEvent.ModifierFlags = shell ? [.command, .shift] : .command
+                let action = shell ? #selector(AppDelegate.newShellPane(_:)) : #selector(AppDelegate.newPane(_:))
                 let bindings = NSApp.mainMenu?.item(withTitle: "Shell")?.submenu?.items.filter {
                     $0.keyEquivalent.lowercased() == "n"
                 } ?? []
-                precondition(bindings.count == 1 && bindings[0].keyEquivalentModifierMask == .command
-                             && bindings[0].action == #selector(AppDelegate.newPane(_:)),
-                             "Only Command-N should open a new terminal")
+                precondition(bindings.count == 2 && bindings.contains {
+                    $0.keyEquivalentModifierMask == modifiers && $0.action == action
+                }, "Unexpected shortcut mapping for \(shortcut)")
                 if let event = NSEvent.keyEvent(with: .keyDown, location: .zero,
-                                               modifierFlags: [.command], timestamp: 0,
+                                               modifierFlags: modifiers, timestamp: 0,
                                                windowNumber: app.windowControllers.last?.window?.windowNumber ?? 0,
-                                               context: nil, characters: "n", charactersIgnoringModifiers: "n",
+                                               context: nil, characters: key, charactersIgnoringModifiers: key,
                                                isARepeat: false, keyCode: 45) {
                     let handled = NSApp.mainMenu?.performKeyEquivalent(with: event) == true
-                    precondition(handled, "Command-N must invoke New Terminal")
+                    precondition(handled, "\(shortcut) must open a terminal")
+                    if shell {
+                        precondition(app.windowControllers.last?.focused?.assistant == nil,
+                                     "Command-Shift-N must open a plain shell")
+                    }
                     let paneCounts = app.windowControllers.map { String($0.panes.count) }.joined(separator: ",")
-                    app.report(dir, "Command-N: windows=\(app.windowControllers.count), panes=\(paneCounts)")
+                    app.report(dir, "\(shortcut): windows=\(app.windowControllers.count), panes=\(paneCounts)")
                 }
             case "a": app.newClaudePane(nil)
             case "w": if let k = Int(step.dropFirst()) { app.closePane(at: k) }

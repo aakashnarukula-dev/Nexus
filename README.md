@@ -12,6 +12,7 @@ On a fresh launch, choose Claude Code or Codex (ChatGPT). If you use Codex, Nexu
 | Key | Action |
 |---|---|
 | `⌘N` | Open the Codex session chooser (the 7th terminal opens in a new window) |
+| `⌘⇧N` | Open a plain shell immediately, without Codex or Claude |
 | `⌘W` | Close terminal (asks first if it holds a Claude conversation or something is working) |
 | `⌘K` | Clear |
 | `⌘C` / `⌘V` | Copy / paste |

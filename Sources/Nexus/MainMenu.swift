@@ -18,7 +18,7 @@ enum MainMenu {
         let shell = submenu(main, "Shell")
         shell.addItem(item("New Terminal…", #selector(AppDelegate.newPane(_:)), "n"))
         shell.addItem(item("New Claude Terminal", #selector(AppDelegate.newClaudePane(_:)), ""))
-        shell.addItem(item("New Shell Terminal", #selector(AppDelegate.newShellPane(_:)), ""))
+        shell.addItem(item("New Shell Terminal", #selector(AppDelegate.newShellPane(_:)), "N", [.command, .shift]))
         shell.addItem(.separator())
         shell.addItem(item("Ask When Starting Fresh", #selector(AppDelegate.toggleAssistantPicker(_:)), ""))
         let assistants = submenu(shell, "Default Assistant")
