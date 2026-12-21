@@ -87,7 +87,6 @@ final class CodexLaunchDialog: NSObject, NSWindowDelegate {
     private let effortPopup = NSPopUpButton()
     private let fast = NSSwitch()
     private var presetButtons: [PresetButton] = []
-    private var presetSlugs: [String?] = []
     private var panel: NSPanel?
     private var accepted = false
 
@@ -107,9 +106,13 @@ final class CodexLaunchDialog: NSObject, NSWindowDelegate {
         return withExtendedLifetime(dialog) { dialog.run(parent: parent) }
     }
 
+    private var selectedModel: Model? {
+        guard let slug = modelPopup.selectedItem?.representedObject as? String else { return nil }
+        return models.first { $0.slug == slug }
+    }
+
     @objc private func modelChanged() {
-        guard models.indices.contains(modelPopup.indexOfSelectedItem) else { return }
-        let selected = models[modelPopup.indexOfSelectedItem]
+        guard let selected = selectedModel else { return }
         let previous = effortPopup.selectedItem?.representedObject as? String
         effortPopup.removeAllItems()
         for level in selected.supported_reasoning_levels {
@@ -118,17 +121,30 @@ final class CodexLaunchDialog: NSObject, NSWindowDelegate {
         }
         let preferred = previous ?? (selected.supported_reasoning_levels.contains { $0.effort == "high" } ? "high" : selected.default_reasoning_level)
         if let i = effortPopup.itemArray.firstIndex(where: { ($0.representedObject as? String) == preferred }) { effortPopup.selectItem(at: i) }
-        for (index, button) in presetButtons.enumerated() { button.chosen = presetSlugs[index] == selected.slug }
     }
 
     @objc private func selectPreset(_ sender: NSButton) {
-        guard presetSlugs.indices.contains(sender.tag), let slug = presetSlugs[sender.tag],
-              let index = models.firstIndex(where: { $0.slug == slug }) else { return }
-        modelPopup.selectItem(at: index)
-        modelChanged()
+        configureModelMenu(for: CodexPreset.allCases[sender.tag])
         if let high = effortPopup.itemArray.firstIndex(where: { ($0.representedObject as? String) == "high" }) {
             effortPopup.selectItem(at: high)
         }
+    }
+
+    private func configureModelMenu(for preset: CodexPreset?) {
+        let available = preset.map { preset in models.filter { preset.matches($0.slug) } } ?? models
+        let defaultSlug = preset?.defaultModel(in: available.map(\.slug))
+        modelPopup.removeAllItems()
+        for model in available {
+            let item = NSMenuItem(title: model.display_name, action: nil, keyEquivalent: "")
+            item.representedObject = model.slug
+            modelPopup.menu?.addItem(item)
+        }
+        let index = available.firstIndex { $0.slug == defaultSlug } ?? 0
+        modelPopup.selectItem(at: index)
+        for (mode, button) in zip(CodexPreset.allCases, presetButtons) {
+            button.chosen = mode == preset
+        }
+        modelChanged()
     }
 
     @objc private func openSession() { accepted = true; NSApp.stopModal() }
@@ -155,12 +171,12 @@ final class CodexLaunchDialog: NSObject, NSWindowDelegate {
             content.addSubview(field)
         }
 
-        presetSlugs = CodexPresets.resolve(models.map(\.slug))
-        for (index, title) in ["Easy", "Medium", "Hard", "Complex"].enumerated() {
-            let subtitle = presetSlugs[index].flatMap { slug in models.first { $0.slug == slug }?.display_name } ?? "Unavailable"
-            let button = PresetButton(title: title, subtitle: subtitle, frame: NSRect(x: 24 + CGFloat(index) * 158, y: 28, width: 151, height: 64))
+        let slugs = models.map(\.slug)
+        for (index, preset) in CodexPreset.allCases.enumerated() {
+            let model = preset.defaultModel(in: slugs).flatMap { slug in models.first { $0.slug == slug } }
+            let button = PresetButton(title: preset.title, subtitle: model?.display_name ?? "Unavailable", frame: NSRect(x: 24 + CGFloat(index) * 158, y: 28, width: 151, height: 64))
             button.tag = index
-            button.isEnabled = presetSlugs[index] != nil
+            button.isEnabled = model != nil
             button.target = self
             button.action = #selector(selectPreset(_:))
             content.addSubview(button)
@@ -168,10 +184,8 @@ final class CodexLaunchDialog: NSObject, NSWindowDelegate {
         }
         label("MODEL", x: 24, y: 104, width: 190, size: 10, weight: .bold, color: 0.56)
         modelPopup.frame = NSRect(x: 24, y: 120, width: 190, height: 27)
-        modelPopup.addItems(withTitles: models.map(\.display_name))
         modelPopup.target = self
         modelPopup.action = #selector(modelChanged)
-        if let medium = presetSlugs[1], let i = models.firstIndex(where: { $0.slug == medium }) { modelPopup.selectItem(at: i) }
         content.addSubview(modelPopup)
         label("REASONING EFFORT", x: 226, y: 104, width: 150, size: 10, weight: .bold, color: 0.56)
         label("FAST MODE", x: 386, y: 104, width: 110, size: 10, weight: .bold, color: 0.56)
@@ -180,7 +194,12 @@ final class CodexLaunchDialog: NSObject, NSWindowDelegate {
         fast.frame = NSRect(x: 386, y: 120, width: 50, height: 26)
         fast.state = .on
         content.addSubview(fast)
-        modelChanged()
+        let initialPreset: CodexPreset? = if CodexPreset.medium.defaultModel(in: slugs) != nil {
+            .medium
+        } else {
+            slugs.lazy.compactMap { slug in CodexPreset.allCases.first { $0.matches(slug) } }.first
+        }
+        configureModelMenu(for: initialPreset)
         let cancelButton = SessionActionButton(title: "Cancel", target: self, action: #selector(cancel), primary: false)
         cancelButton.frame = NSRect(x: 24, y: 168, width: 138, height: 44)
         cancelButton.keyEquivalent = "\u{1b}"
@@ -203,9 +222,8 @@ final class CodexLaunchDialog: NSObject, NSWindowDelegate {
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
         panel.runModalWithShortcuts()
-        guard accepted, models.indices.contains(modelPopup.indexOfSelectedItem),
+        guard accepted, let model = selectedModel,
               let effort = effortPopup.selectedItem?.representedObject as? String else { return nil }
-        return Selection(model: models[modelPopup.indexOfSelectedItem].slug, effort: effort,
-                         fast: fast.state == .on)
+        return Selection(model: model.slug, effort: effort, fast: fast.state == .on)
     }
 }
