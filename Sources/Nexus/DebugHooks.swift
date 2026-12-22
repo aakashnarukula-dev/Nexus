@@ -4,7 +4,7 @@ import NexusCore
 /// Test hooks, inert unless their env vars are set:
 /// - `NEXUS_PANE_COMMAND`: run this instead of Claude in every pane.
 /// - `NEXUS_SNAPSHOT=<dir>` + `NEXUS_SCRIPT="n n n w2 s"`: after launch run the steps
-///   (`n` new pane, `N` press ⌘N, `S` press ⌘⇧N, `p`/`P` wait 0.8 s/10 s, `t<i>` type $NEXUS_TYPE_<i> into pane i, `w<i>` close pane i of the last window, `s` snapshot every window to
+///   (`n` new pane, `N` press ⌘N, `S` press ⌘⇧N, `R` press ⌘⇧R, `p`/`P` wait 0.8 s/10 s, `t<i>` type $NEXUS_TYPE_<i> into pane i, `w<i>` close pane i of the last window, `s` snapshot every window to
 ///   `<dir>/<step>-<window>.png`), then quit.
 @MainActor
 enum DebugHooks {
@@ -49,6 +49,21 @@ enum DebugHooks {
                     let paneCounts = app.windowControllers.map { String($0.panes.count) }.joined(separator: ",")
                     app.report(dir, "\(shortcut): windows=\(app.windowControllers.count), panes=\(paneCounts)")
                 }
+            case "R":
+                let paneCount = app.windowControllers.flatMap(\.panes).count
+                guard let window = app.windowControllers.last?.window,
+                      let event = NSEvent.keyEvent(with: .keyDown, location: .zero,
+                                                   modifierFlags: [.command, .shift], timestamp: 0,
+                                                   windowNumber: window.windowNumber, context: nil,
+                                                   characters: "R", charactersIgnoringModifiers: "R",
+                                                   isARepeat: false, keyCode: 15) else {
+                    preconditionFailure("Command-Shift-R check needs a terminal window")
+                }
+                NSApp.sendEvent(event)
+                precondition(app.windowControllers.flatMap(\.panes).count == paneCount + 1
+                             && app.windowControllers.last?.focused?.assistant == .codex,
+                             "Command-Shift-R must open a new Codex terminal")
+                app.report(dir, "Command-Shift-R opened a new Codex terminal")
             case "a": app.newClaudePane(nil)
             case "w": if let k = Int(step.dropFirst()) { app.closePane(at: k) }
             case "s": app.snapshot(to: dir, step: i)

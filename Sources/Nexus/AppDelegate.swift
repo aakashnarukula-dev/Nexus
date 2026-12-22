@@ -211,6 +211,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WindowControllerDelega
         addPane(assistant: nil)
     }
 
+    @objc func resumeCodexPane(_ sender: Any?) {
+        addPane(assistant: .codex, command: PaneEnv.codexCommand(resuming: true))
+    }
+
     private func openWindow(assistant: Assistant?, prefill: String? = nil, command: String? = nil) {
         let showsTabs = current?.showsTabs == true
         let frame: NSRect

@@ -17,6 +17,7 @@ enum MainMenu {
 
         let shell = submenu(main, "Shell")
         shell.addItem(item("New Terminal…", #selector(AppDelegate.newPane(_:)), "n"))
+        shell.addItem(item("Resume Codex Session…", #selector(AppDelegate.resumeCodexPane(_:)), "R", [.command, .shift]))
         shell.addItem(item("New Claude Terminal", #selector(AppDelegate.newClaudePane(_:)), ""))
         shell.addItem(item("New Shell Terminal", #selector(AppDelegate.newShellPane(_:)), "N", [.command, .shift]))
         shell.addItem(.separator())
